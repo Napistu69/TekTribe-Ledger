@@ -130,6 +130,8 @@ class ReleaseFiles(unittest.TestCase):
         for item in re.findall(r'"([^"]+)"', ps[ps.index("foreach ($item"):ps.index("Copy-Item")]):
             self.assertTrue((ROOT / item).exists(), item)
         self.assertIn("tektribe_tomes.spec", ps)
+        # docs/ must travel with the Windows build copy: the README-image test runs there.
+        self.assertIn('"docs"', ps[ps.index("foreach ($item"):ps.index("Copy-Item")])
 
     def test_independent_branding(self):
         # our own clean tool: no other product's name in the program or its branding
