@@ -109,7 +109,7 @@ def import_contacts(books: Books, data: CsvData, mapping: dict, default_kind: st
             res.problems.append(f"Row {n}: no name.")
             continue
         if name.lower() in seen:
-            res.skipped += 1          # already in the books: left as it is
+            res.skipped += 1          # already in the tomes: left as it is
             continue
         seen.add(name.lower())
         kind = _kind(_cell(row, mapping, "kind")) if mapping.get("kind") is not None else default_kind

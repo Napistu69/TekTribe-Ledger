@@ -8,7 +8,7 @@ from pathlib import Path
 from decimal import Decimal
 
 import fixtures
-from tektribe_books.db import (APPLICATION_ID, Bill, Books, BooksError, Contact, Invoice, Line)
+from tektribe_tomes.db import (APPLICATION_ID, Bill, Books, BooksError, Contact, Invoice, Line)
 
 
 def sha(path):
@@ -18,7 +18,7 @@ def sha(path):
 class Base(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="books-test-")
-        self.path = os.path.join(self.dir, "shop.tekbooks")
+        self.path = os.path.join(self.dir, "shop.tektomes")
         self.b = Books.create(self.path)
         self.sales = self.b.find_or_add_category("Sales", "in")
         self.stock = self.b.find_or_add_category("Stock & supplies", "out")
@@ -42,14 +42,14 @@ class FileSafety(Base):
         self.assertEqual(con.execute("PRAGMA application_id").fetchone()[0], APPLICATION_ID)
         self.assertEqual(con.execute("PRAGMA journal_mode").fetchone()[0], "delete")
         con.close()
-        self.assertEqual(sorted(os.listdir(self.dir)), ["shop.tekbooks"])
+        self.assertEqual(sorted(os.listdir(self.dir)), ["shop.tektomes"])
 
     def test_opening_and_reading_never_changes_the_file(self):
         self.b.close()
-        fixtures.tmp_books(self.dir, "full.tekbooks").close()
-        p = os.path.join(self.dir, "full.tekbooks")
+        fixtures.tmp_books(self.dir, "full.tektomes").close()
+        p = os.path.join(self.dir, "full.tektomes")
         before = sha(p)
-        from tektribe_books import reports
+        from tektribe_tomes import reports
         for _ in range(3):
             with Books.open(p) as b:
                 b.money_rows(), b.invoices(), b.bills(), b.tabs(include_settled=True), b.contacts()
@@ -58,7 +58,7 @@ class FileSafety(Base):
                 for name in reports.REPORTS:
                     reports.run(b, name, "2026-01-01", "2026-12-31")
                 reports.export_everything(b, os.path.join(self.dir, "exp"))
-                b.backup_to(os.path.join(self.dir, "copy.tekbooks"))
+                b.backup_to(os.path.join(self.dir, "copy.tektomes"))
         self.assertEqual(sha(p), before)
         self.assertFalse([f for f in os.listdir(self.dir) if f.endswith(("-journal", "-wal", "-shm"))])
 
@@ -68,22 +68,22 @@ class FileSafety(Base):
         con.execute("CREATE TABLE t(x)")
         con.commit()
         con.close()
-        text = os.path.join(self.dir, "notes.tekbooks")
+        text = os.path.join(self.dir, "notes.tektomes")
         Path(text).write_text("hello")
-        empty = os.path.join(self.dir, "empty.tekbooks")
+        empty = os.path.join(self.dir, "empty.tektomes")
         open(empty, "wb").close()
-        for p, words in ((other_db, "not a TekTribe Books"), (text, "isn't a TekTribe Books"), (empty, "isn't")):
+        for p, words in ((other_db, "not a TekTribe Tomes"), (text, "isn't a TekTribe Tomes"), (empty, "isn't")):
             before = sha(p)
             with self.subTest(p=p), self.assertRaises(BooksError) as cm:
                 Books.open(p)
             self.assertIn(words, str(cm.exception))
             self.assertEqual(sha(p), before)
         with self.assertRaises(BooksError):
-            Books.open(os.path.join(self.dir, "missing.tekbooks"))
+            Books.open(os.path.join(self.dir, "missing.tektomes"))
 
     def test_refuses_newer_and_damaged_files(self):
         self.b.close()
-        newer = os.path.join(self.dir, "newer.tekbooks")
+        newer = os.path.join(self.dir, "newer.tektomes")
         shutil.copy(self.path, newer)
         con = sqlite3.connect(newer)
         con.execute("PRAGMA user_version = 99")
@@ -91,7 +91,7 @@ class FileSafety(Base):
         with self.assertRaises(BooksError) as cm:
             Books.open(newer)
         self.assertIn("newer", str(cm.exception))
-        broken = os.path.join(self.dir, "broken.tekbooks")
+        broken = os.path.join(self.dir, "broken.tektomes")
         data = bytearray(Path(self.path).read_bytes())
         data[4096:8192] = b"\xff" * 4096           # wreck page 2
         Path(broken).write_bytes(bytes(data))
@@ -103,7 +103,7 @@ class FileSafety(Base):
     def test_paths_with_spaces_accents_and_symbols(self):
         folder = os.path.join(self.dir, "Mi tienda Ñ #1 50% off")
         os.makedirs(folder)
-        p = os.path.join(folder, "Libros café.tekbooks")
+        p = os.path.join(folder, "Libros café.tektomes")
         Books.create(p).close()
         before = sha(p)
         with Books.open(p) as b:
@@ -128,9 +128,9 @@ class FileSafety(Base):
 
     def test_data_survives_reopen_and_backup_opens(self):
         self.b.record_money("in", "2026-03-01", 1999, self.sales, self.rosa, "sale")
-        self.b.backup_to(os.path.join(self.dir, "bk.tekbooks"))
+        self.b.backup_to(os.path.join(self.dir, "bk.tektomes"))
         self.b.close()
-        for p in (self.path, os.path.join(self.dir, "bk.tekbooks")):
+        for p in (self.path, os.path.join(self.dir, "bk.tektomes")):
             with Books.open(p) as b:
                 self.assertEqual([r.amount for r in b.money_rows()], [1999])
         self.b = Books.open(self.path)
@@ -138,7 +138,7 @@ class FileSafety(Base):
             self.b.backup_to(self.path)
 
     def test_two_books_files_are_independent(self):
-        other = Books.create(os.path.join(self.dir, "second.tekbooks"))
+        other = Books.create(os.path.join(self.dir, "second.tektomes"))
         other.record_money("in", "2026-01-01", 500, other.find_or_add_category("Sales", "in"))
         self.assertEqual(self.b.money_rows(), [])
         self.assertEqual(len(other.money_rows()), 1)
@@ -343,7 +343,7 @@ class ContactsAndCategories(Base):
             self.b.rename_category(self.b.account_id("till"), "x")
 
     def test_sample_books_balance(self):
-        b = fixtures.tmp_books(self.dir, "sample.tekbooks")
+        b = fixtures.tmp_books(self.dir, "sample.tektomes")
         self.assertEqual(b.unbalanced(), [])
         self.assertEqual(b.con.execute("SELECT SUM(amount) FROM postings").fetchone()[0], 0)
         b.close()

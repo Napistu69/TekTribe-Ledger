@@ -7,7 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
-from . import APP_NAME, APP_VERSION, BOOKS_EXT, config, dates, gcguard, money, reports, scaling, updates
+from . import APP_NAME, APP_VERSION, TOMES_EXT, config, dates, gcguard, money, reports, scaling, updates
 from . import theme as T
 from .db import STATUS_LABELS, Books, BooksError, Contact
 from .dialogs import (AboutDialog, BillDialog, CategoriesDialog, ContactDialog, ImportDialog, InvoiceDialog,
@@ -29,7 +29,7 @@ PAGE_HINTS = {
     "People": "Customers, regulars and suppliers.",
     "Reports": "Pick dates, see the numbers, save them as CSV. Sales on a tab count on the day they're added.",
 }
-BOOKS_TYPES = [("TekTribe Books", "*" + BOOKS_EXT), ("All files", "*.*")]
+TOMES_TYPES = [("TekTribe Tomes", "*" + TOMES_EXT), ("All files", "*.*")]
 
 
 class App:
@@ -52,7 +52,7 @@ class App:
         self._set_icon()
         self.apply_scale()
         self.build()
-        path = books_path or (self.settings.default_books if os.path.isfile(self.settings.default_books) else None)
+        path = books_path or (self.settings.default_tomes if os.path.isfile(self.settings.default_tomes) else None)
         if path:
             self.open_books(path)
         root.protocol("WM_DELETE_WINDOW", self.quit)
@@ -100,7 +100,7 @@ class App:
         name = tk.Frame(brand, bg=T.VOID_PANEL)
         name.pack(side="left")
         tk.Label(name, text="TekTribe", bg=T.VOID_PANEL, fg=T.TEXT_MUTED, font=f.small).pack(anchor="w")
-        tk.Label(name, text="Books", bg=T.VOID_PANEL, fg=T.TEXT, font=f.title).pack(anchor="w")
+        tk.Label(name, text="Tomes", bg=T.VOID_PANEL, fg=T.TEXT, font=f.title).pack(anchor="w")
         self.nav = {}
         for p in PAGES:
             b = tk.Label(side, text=p, bg=T.VOID_PANEL, fg=T.TEXT, font=f.body, anchor="w", padx=px(18), pady=px(9),
@@ -143,8 +143,8 @@ class App:
         f = self.fonts
         m = tk.Menu(self.root, font=f.body, tearoff=False)
         fm = tk.Menu(m, tearoff=False, font=f.body)
-        fm.add_command(label="Start new books...", command=self.new_books_dialog)
-        fm.add_command(label="Open books...", command=self.open_books_dialog)
+        fm.add_command(label="Start new tomes...", command=self.new_books_dialog)
+        fm.add_command(label="Open tomes...", command=self.open_books_dialog)
         self.recent_menu = tk.Menu(fm, tearoff=False, font=f.body)
         fm.add_cascade(label="Open recent", menu=self.recent_menu)
         fm.add_separator()
@@ -165,9 +165,9 @@ class App:
 
     def _fill_recent(self):
         self.recent_menu.delete(0, "end")
-        for p in self.settings.recent_books:
+        for p in self.settings.recent_tomes:
             self.recent_menu.add_command(label=p, command=lambda p=p: self.open_books(p))
-        if not self.settings.recent_books:
+        if not self.settings.recent_tomes:
             self.recent_menu.add_command(label="(none yet)", state="disabled")
 
     def status(self, text: str):
@@ -181,24 +181,24 @@ class App:
     def confirm(self, title, text) -> bool:
         return True if not self.interactive else messagebox.askyesno(title, text, parent=self.root)
 
-    # ------------------------------------------------------------------ books files
+    # ------------------------------------------------------------------ tomes files
     def open_books(self, path: str) -> bool:
         try:
             b = Books.open(path)
         except BooksError as exc:
-            self.tell("Couldn't open the books", str(exc), error=True)
+            self.tell("Couldn't open the tomes", str(exc), error=True)
             return False
         self._switch_to(b)
         return True
 
     def new_books(self, path: str) -> bool:
-        if not path.lower().endswith(BOOKS_EXT):
-            path += BOOKS_EXT
+        if not path.lower().endswith(TOMES_EXT):
+            path += TOMES_EXT
         try:
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
             b = Books.create(path)
         except (BooksError, OSError) as exc:
-            self.tell("Couldn't start new books", str(exc), error=True)
+            self.tell("Couldn't start new tomes", str(exc), error=True)
             return False
         self._switch_to(b)
         return True
@@ -207,28 +207,28 @@ class App:
         if self.books:
             self.books.close()
         self.books = b
-        self.settings.remember_books(b.path)
-        if not self.settings.default_books or not os.path.isfile(self.settings.default_books):
-            self.settings.default_books = b.path
+        self.settings.remember_tomes(b.path)
+        if not self.settings.default_tomes or not os.path.isfile(self.settings.default_tomes):
+            self.settings.default_tomes = b.path
         self.save_settings()
         self._fill_recent()
         self.root.title(f"{APP_NAME} · {os.path.basename(b.path)}")
         self.show("Home")
 
     def new_books_dialog(self):
-        folder = config.default_books_folder()
-        p = filedialog.asksaveasfilename(parent=self.root, title="Start new books", initialdir=folder,
-                                         initialfile="My shop" + BOOKS_EXT, defaultextension=BOOKS_EXT,
-                                         filetypes=BOOKS_TYPES, confirmoverwrite=True)
+        folder = config.default_tomes_folder()
+        p = filedialog.asksaveasfilename(parent=self.root, title="Start new tomes", initialdir=folder,
+                                         initialfile="My shop" + TOMES_EXT, defaultextension=TOMES_EXT,
+                                         filetypes=TOMES_TYPES, confirmoverwrite=True)
         if p:
             if os.path.exists(p):
-                self.tell("That file already exists", "Pick a new name, or use Open books to open it.", True)
+                self.tell("That file already exists", "Pick a new name, or use Open tomes to open it.", True)
                 return
             self.new_books(p)
 
     def open_books_dialog(self):
-        p = filedialog.askopenfilename(parent=self.root, title="Open books", filetypes=BOOKS_TYPES,
-                                       initialdir=config.default_books_folder())
+        p = filedialog.askopenfilename(parent=self.root, title="Open tomes", filetypes=TOMES_TYPES,
+                                       initialdir=config.default_tomes_folder())
         if p:
             self.open_books(p)
 
@@ -237,12 +237,12 @@ class App:
             return
         base = os.path.splitext(os.path.basename(self.books.path))[0]
         p = filedialog.asksaveasfilename(parent=self.root, title="Save a backup copy",
-                                         initialfile=f"{base} backup {dates.today()}{BOOKS_EXT}",
-                                         defaultextension=BOOKS_EXT, filetypes=BOOKS_TYPES)
+                                         initialfile=f"{base} backup {dates.today()}{TOMES_EXT}",
+                                         defaultextension=TOMES_EXT, filetypes=TOMES_TYPES)
         if p:
             try:
                 self.books.backup_to(p)
-                self.tell("Backup saved", f"A full copy of your books is saved at:\n{p}")
+                self.tell("Backup saved", f"A full copy of your tomes is saved at:\n{p}")
             except (BooksError, OSError) as exc:
                 self.tell("Couldn't save the copy", str(exc), True)
 
@@ -276,7 +276,7 @@ class App:
 
     def need_books(self) -> bool:
         if not self.books:
-            self.tell("No books open", "Start new books or open a books file first.")
+            self.tell("No tomes open", "Start new tomes or open a tomes file first.")
             return False
         return True
 
@@ -369,9 +369,9 @@ class App:
             self.hint.config(text=PAGE_HINTS[self.page])
             getattr(self, "page_" + self.page.lower().replace(" & ", "_").replace(" ", "_"))(self.content)
         else:
-            self.pill.show("No books open", False)
+            self.pill.show("No tomes open", False)
             self.title.config(text="Welcome")
-            self.hint.config(text="Free books for your shop. Everything stays on this PC.")
+            self.hint.config(text="Free tomes for your shop. Everything stays on this PC.")
             self.page_welcome(self.content)
 
     def toolbar(self, parent, buttons, right=()):
@@ -398,16 +398,16 @@ class App:
         f = self.fonts
         box = tk.Frame(parent, bg=T.VOID_PANEL, highlightthickness=hair(), highlightbackground=T.VOID_LINE)
         box.pack(fill="x", pady=px(10))
-        label(box, "Your books live in one file on this PC. You own it: copy it, back it up, open it anywhere. "
+        label(box, "Your tomes live in one file on this PC. You own it: copy it, back it up, open it anywhere. "
               "No account, no subscription, nothing locked.", f.body, wraplength=px(640)).pack(
             fill="x", padx=px(18), pady=(px(16), px(10)))
         row = tk.Frame(box, bg=T.VOID_PANEL)
         row.pack(fill="x", padx=px(18), pady=(0, px(16)))
-        FlatButton(row, "Start new books", self.new_books_dialog, "primary", f.bold).pack(side="left")
-        FlatButton(row, "Open books file...", self.open_books_dialog, "secondary", f.body).pack(side="left", padx=px(8))
-        if self.settings.recent_books:
-            label(parent, "RECENT BOOKS", f.head, muted=True).pack(fill="x", pady=(px(14), px(4)))
-            for p in self.settings.recent_books:
+        FlatButton(row, "Start new tomes", self.new_books_dialog, "primary", f.bold).pack(side="left")
+        FlatButton(row, "Open a tomes file...", self.open_books_dialog, "secondary", f.body).pack(side="left", padx=px(8))
+        if self.settings.recent_tomes:
+            label(parent, "RECENT TOMES", f.head, muted=True).pack(fill="x", pady=(px(14), px(4)))
+            for p in self.settings.recent_tomes:
                 FlatButton(parent, p, lambda p=p: self.open_books(p), "bare", f.body, anchor="w").pack(fill="x")
 
     # Home -------------------------------------------------------------
@@ -765,7 +765,7 @@ class App:
             return None
         inv = self.books.invoice(invoice_id)
         if path is None:
-            folder = os.path.join(config.default_books_folder(), "Invoices")
+            folder = os.path.join(config.default_tomes_folder(), "Invoices")
             os.makedirs(folder, exist_ok=True)
             safe = "".join(ch for ch in inv.contact_name if ch.isalnum() or ch in " -_").strip()
             path = filedialog.asksaveasfilename(parent=self.root, title="Save invoice as PDF", initialdir=folder,
@@ -946,7 +946,7 @@ def main(argv=None):
     scaling.make_dpi_aware()
     root = tk.Tk()
     root.withdraw()
-    books = next((a for a in argv if a.lower().endswith(BOOKS_EXT)), None)
+    books = next((a for a in argv if a.lower().endswith(TOMES_EXT)), None)
     app = App(root, books_path=books)
     root.deiconify()
     if app.settings.check_updates_on_start:

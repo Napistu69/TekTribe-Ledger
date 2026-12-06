@@ -15,8 +15,8 @@ First version.
 - Bills from suppliers, with payments and paid / not paid.
 - People: customers, regulars and suppliers.
 - Reports: money in, money out, net (with the till), who owes what; any dates; save as CSV.
-- Your data: one books file per shop, backup copy, export everything to CSV, import people and money rows from CSV
+- Your data: one tomes file per shop, backup copy, export everything to CSV, import people and money rows from CSV
   with column matching.
-- Double-entry ledger underneath; opening a books file never changes it; every change is all-or-nothing.
-- Settings (shop details, currency, tax, paper, default books file, theme, font, size, screen scale), About,
+- Double-entry ledger underneath; opening a tomes file never changes it; every change is all-or-nothing.
+- Settings (shop details, currency, tax, paper, default tomes file, theme, font, size, screen scale), About,
   optional update check (off by default), GitHub and overseer.ae links. Crisp on 4K screens.

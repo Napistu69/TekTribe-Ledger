@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from decimal import Decimal
 
-from tektribe_books.db import Bill, Books, Contact, Invoice, Line
+from tektribe_tomes.db import Bill, Books, Contact, Invoice, Line
 
 
 def sample_books(path: str, month: str = "2026-12") -> Books:
@@ -41,5 +41,5 @@ def sample_books(path: str, month: str = "2026-12") -> Books:
     return b
 
 
-def tmp_books(folder: str, name="shop.tekbooks", **kw) -> Books:
+def tmp_books(folder: str, name="shop.tektomes", **kw) -> Books:
     return sample_books(os.path.join(folder, name), **kw)

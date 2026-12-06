@@ -7,8 +7,8 @@ from pathlib import Path
 from decimal import Decimal
 
 import fixtures
-from tektribe_books.db import Contact, Invoice, Line
-from tektribe_books.pdf import Shop, invoice_pdf
+from tektribe_tomes.db import Contact, Invoice, Line
+from tektribe_tomes.pdf import Shop, invoice_pdf
 
 HAVE_PDFTOTEXT = shutil.which("pdftotext") is not None
 ICON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "png", "icon-256.png")

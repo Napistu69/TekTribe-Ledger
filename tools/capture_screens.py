@@ -14,14 +14,14 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "tests"))
 TMP = tempfile.mkdtemp(prefix="books-shots-")
-os.environ["TEKTRIBE_BOOKS_CONFIG"] = os.path.join(TMP, "config.json")
+os.environ["TEKTRIBE_TOMES_CONFIG"] = os.path.join(TMP, "config.json")
 
 from PIL import ImageGrab  # noqa: E402
 
 import fixtures  # noqa: E402
-from tektribe_books import dialogs  # noqa: E402
-from tektribe_books.gui import App  # noqa: E402
-from tektribe_books.settings import SUGGESTED_PAYMENT_NOTE, Settings  # noqa: E402
+from tektribe_tomes import dialogs  # noqa: E402
+from tektribe_tomes.gui import App  # noqa: E402
+from tektribe_tomes.settings import SUGGESTED_PAYMENT_NOTE, Settings  # noqa: E402
 
 
 def grab(win, path):

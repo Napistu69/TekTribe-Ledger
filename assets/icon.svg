@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- TekTribe Books logo: an open ledger with ruled lines and a gold coin (the till / the tab).
+<!-- TekTribe Tomes logo: an open ledger with ruled lines and a gold coin (the till / the tab).
      Hand-written vector, TekTribe emerald and gold palette (same family as Oracle Viewer and Text Viewer).
      tools/make_icon.py exports assets/icon.png, assets/png/*.png and assets/icon.ico from this file. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">

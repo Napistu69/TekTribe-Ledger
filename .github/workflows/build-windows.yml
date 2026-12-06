@@ -37,36 +37,36 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          $v = python -c "from tektribe_books import APP_VERSION; print(APP_VERSION)"
+          $v = python -c "from tektribe_tomes import APP_VERSION; print(APP_VERSION)"
           if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match APP_VERSION v$v" }
 
       - name: Tests (money, ledger, file safety, PDFs, reports, import, settings, GUI)
         shell: pwsh
         run: python -m unittest discover -s tests -v
 
-      - name: Build TekTribeBooks.exe
+      - name: Build TekTribeTomes.exe
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean tektribe_books.spec
-          if (-not (Test-Path dist/TekTribeBooks.exe)) { throw "exe missing" }
+          python -m PyInstaller --noconfirm --clean tektribe_tomes.spec
+          if (-not (Test-Path dist/TekTribeTomes.exe)) { throw "exe missing" }
 
       - name: Smoke test and SHA-256
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          Start-Process -FilePath dist/TekTribeBooks.exe -ArgumentList @("--diagnose", "diagnose.json") -Wait
+          Start-Process -FilePath dist/TekTribeTomes.exe -ArgumentList @("--diagnose", "diagnose.json") -Wait
           Get-Content diagnose.json
-          $hash = (Get-FileHash -Algorithm SHA256 dist/TekTribeBooks.exe).Hash.ToLower()
-          "$hash  TekTribeBooks.exe" | Out-File -Encoding ascii -NoNewline dist/TekTribeBooks.exe.sha256
+          $hash = (Get-FileHash -Algorithm SHA256 dist/TekTribeTomes.exe).Hash.ToLower()
+          "$hash  TekTribeTomes.exe" | Out-File -Encoding ascii -NoNewline dist/TekTribeTomes.exe.sha256
           Write-Host "SHA-256: $hash"
-          Write-Host ("Size: {0:N1} MB" -f ((Get-Item dist/TekTribeBooks.exe).Length / 1MB))
+          Write-Host ("Size: {0:N1} MB" -f ((Get-Item dist/TekTribeTomes.exe).Length / 1MB))
 
       # Kept as a build artifact (downloadable from the run page), NOT attached to the release.
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/tags/v')
         with:
-          name: TekTribeBooks-windows
+          name: TekTribeTomes-windows
           path: |
-            dist/TekTribeBooks.exe
-            dist/TekTribeBooks.exe.sha256
+            dist/TekTribeTomes.exe
+            dist/TekTribeTomes.exe.sha256

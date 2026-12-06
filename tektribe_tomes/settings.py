@@ -1,4 +1,4 @@
-"""User settings (shop details for invoices, money format, look, default books file)."""
+"""User settings (shop details for invoices, money format, look, default tomes file)."""
 from __future__ import annotations
 
 import os
@@ -27,9 +27,9 @@ class Settings:
     currency: str = "$"
     paper: str = "Letter"
     default_tax: str = "0"
-    # books files
-    default_books: str = ""
-    recent_books: list = field(default_factory=list)
+    # tomes files
+    default_tomes: str = ""
+    recent_tomes: list = field(default_factory=list)
     # look
     theme: str = theme.DEFAULT_THEME
     font_family: str = ""             # "" = automatic (Segoe UI on Windows)
@@ -72,7 +72,7 @@ class Settings:
         if s.paper not in PAPER:
             s.paper = "Letter"
         s.currency = s.currency[:4]
-        s.recent_books = [p for p in s.recent_books if isinstance(p, str) and p][:RECENT_MAX]
+        s.recent_tomes = [p for p in s.recent_tomes if isinstance(p, str) and p][:RECENT_MAX]
         return s
 
     @classmethod
@@ -82,10 +82,10 @@ class Settings:
     def save(self) -> None:
         config.save(self.to_dict())
 
-    def remember_books(self, path: str) -> None:
+    def remember_tomes(self, path: str) -> None:
         path = os.path.abspath(path)
-        self.recent_books = [path] + [p for p in self.recent_books if os.path.abspath(p) != path]
-        self.recent_books = self.recent_books[:RECENT_MAX]
+        self.recent_tomes = [path] + [p for p in self.recent_tomes if os.path.abspath(p) != path]
+        self.recent_tomes = self.recent_tomes[:RECENT_MAX]
 
     @staticmethod
     def scale_label(percent: int) -> str:
