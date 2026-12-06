@@ -10,12 +10,33 @@ import fixtures
 from tektribe_tomes.db import Contact, Invoice, Line
 from tektribe_tomes.pdf import Shop, invoice_pdf
 
-HAVE_PDFTOTEXT = shutil.which("pdftotext") is not None
+def _is_poppler(tool: str) -> bool:
+    """True only for Poppler's tool. A different pdftotext on PATH (common on
+    Windows CI images) can be found by shutil.which but then throws or emits
+    mojibake, which is not a failure of the invoice PDF."""
+    exe = shutil.which(tool)
+    if not exe:
+        return False
+    try:
+        proc = subprocess.run([exe, "-v"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    banner = f"{proc.stdout}{proc.stderr}".lower()
+    return "poppler" in banner
+
+
+HAVE_PDFTOTEXT = _is_poppler("pdftotext")
+HAVE_PDFINFO = _is_poppler("pdfinfo")
 ICON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "png", "icon-256.png")
 
 
 def pdf_text(path):
     return subprocess.run(["pdftotext", "-layout", path, "-"], capture_output=True, text=True, check=True).stdout
+
+
+class PopplerProbe(unittest.TestCase):
+    def test_a_missing_tool_is_not_treated_as_poppler(self):
+        self.assertFalse(_is_poppler("pdftotext-not-installed-xyz"))
 
 
 class InvoicePdf(unittest.TestCase):
@@ -79,7 +100,7 @@ class InvoicePdf(unittest.TestCase):
         b = Path(invoice_pdf(self.inv, self.cust, self.shop, os.path.join(self.dir, "2.pdf"))).read_bytes()
         self.assertEqual(a, b)
 
-    @unittest.skipUnless(HAVE_PDFTOTEXT, "needs poppler pdftotext")
+    @unittest.skipUnless(HAVE_PDFTOTEXT and HAVE_PDFINFO, "needs poppler pdftotext and pdfinfo")
     def test_many_lines_flow_onto_more_pages(self):
         sales = self.b.find_or_add_category("Sales", "in")
         inv = Invoice(self.cust.id, "2026-12-01", [Line(f"Item {n}", Decimal(1), 100, sales) for n in range(90)])
