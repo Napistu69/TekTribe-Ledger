@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TekTribe Books logo: an open ledger with ruled lines and a gold coin (the till / the tab).
+     Hand-written vector, TekTribe emerald and gold palette (same family as Oracle Viewer and Text Viewer).
+     tools/make_icon.py exports assets/icon.png, assets/png/*.png and assets/icon.ico from this file. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="40%" cy="35%" r="85%">
+      <stop offset="0" stop-color="#10281E"/>
+      <stop offset="1" stop-color="#05120D"/>
+    </radialGradient>
+    <linearGradient id="cover" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1FB88A"/>
+      <stop offset="1" stop-color="#0B6B4F"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F2FBF7"/>
+      <stop offset="1" stop-color="#CBE8DC"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F0C766"/>
+      <stop offset="0.5" stop-color="#D9A441"/>
+      <stop offset="1" stop-color="#9C6B22"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="110" fill="url(#bg)"/>
+  <!-- the cover behind the pages -->
+  <path d="M 52 132 Q 150 104 256 136 Q 362 104 460 132 V 410 Q 362 384 256 414 Q 150 384 52 410 Z"
+        fill="url(#cover)" stroke="#06261C" stroke-width="8" stroke-linejoin="round"/>
+  <!-- two pages -->
+  <path d="M 72 120 Q 160 96 248 124 V 392 Q 160 366 72 390 Z" fill="url(#paper)" stroke="#06261C" stroke-width="7"
+        stroke-linejoin="round"/>
+  <path d="M 264 124 Q 352 96 440 120 V 390 Q 352 366 264 392 Z" fill="url(#paper)" stroke="#06261C" stroke-width="7"
+        stroke-linejoin="round"/>
+  <!-- ruled ledger lines with a money column on each page -->
+  <g stroke="#7FA392" stroke-width="6" stroke-linecap="round">
+    <line x1="96" y1="168" x2="168" y2="164"/><line x1="96" y1="212" x2="168" y2="208"/>
+    <line x1="96" y1="256" x2="168" y2="252"/><line x1="96" y1="300" x2="168" y2="296"/>
+    <line x1="288" y1="164" x2="360" y2="168"/><line x1="288" y1="208" x2="360" y2="212"/>
+    <line x1="288" y1="252" x2="340" y2="256"/>
+  </g>
+  <g stroke="#0B7A5B" stroke-width="10" stroke-linecap="round">
+    <line x1="184" y1="164" x2="226" y2="164"/><line x1="184" y1="208" x2="226" y2="210"/>
+    <line x1="184" y1="252" x2="226" y2="254"/><line x1="376" y1="168" x2="418" y2="166"/>
+    <line x1="376" y1="212" x2="418" y2="210"/>
+  </g>
+  <line x1="178" y1="146" x2="178" y2="350" stroke="#9DBDAF" stroke-width="3"/>
+  <line x1="370" y1="148" x2="370" y2="300" stroke="#9DBDAF" stroke-width="3"/>
+  <!-- the gold coin -->
+  <circle cx="372" cy="364" r="86" fill="#0A1D15"/>
+  <circle cx="372" cy="364" r="76" fill="url(#gold)" stroke="#06261C" stroke-width="8"/>
+  <circle cx="372" cy="364" r="54" fill="none" stroke="#9C6B22" stroke-width="5"/>
+  <!-- a check mark: paid -->
+  <polyline points="342,366 364,388 404,340" fill="none" stroke="#0A1D15" stroke-width="17"
+            stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

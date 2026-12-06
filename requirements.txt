@@ -1,0 +1,7 @@
+# Runtime (tkinter ships with the python.org Windows installer)
+# Invoice PDFs. BSD licence. Pulls in Pillow and charset-normalizer.
+reportlab==5.1.3
+# Pictures (logo, icon). MIT-CMU licence.
+Pillow==13.0.0
+# Text-encoding helper that ReportLab needs. MIT licence.
+charset-normalizer==3.5.3

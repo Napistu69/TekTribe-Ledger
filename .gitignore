@@ -1,0 +1,8 @@
+venv-box/
+__pycache__/
+*.pyc
+build/
+dist/
+*.creating
+*.writing
+*.copying
