@@ -273,9 +273,7 @@ class Dialog:
     def mark_dirty(self):
         if self._watching and not self.done and not self.dirty:
             self.dirty = True
-            hook = getattr(self.app, "form_changed", None)
-            if hook:
-                hook(self, True)
+            self._report(True)
 
     def _enter(self, event):
         if isinstance(event.widget, tk.Text):
@@ -293,11 +291,22 @@ class Dialog:
         from .db import BooksError
         from .dates import DateError
         from .money import MoneyError
+        # Pressing Save hands the form to the write, which shows "Saving..." then "Saved". If the save is
+        # refused or fails, the form is "not saved yet" again.
+        waiting = self.dirty or self.starts_dirty
+        if waiting:
+            self._report(False)
         try:
             self.result = self.save()
         except (BooksError, DateError, MoneyError, ValueError) as exc:
+            if waiting:
+                self._report(True)
             self.fail(str(exc))
             return False
+        except Exception:
+            if waiting:
+                self._report(True)
+            raise
         self.close()
         self.app.after_change()
         return True
@@ -306,13 +315,16 @@ class Dialog:
         self.result = None
         self.close()
 
+    def _report(self, dirty: bool):
+        hook = getattr(self.app, "form_changed", None)
+        if hook:
+            hook(self, dirty)
+
     def close(self):
         self.done = True
         if self.dirty or self.starts_dirty:
             self.dirty = False
-            hook = getattr(self.app, "form_changed", None)
-            if hook:
-                hook(self, False)
+            self._report(False)
         try:
             self.win.grab_release()
             self.win.destroy()

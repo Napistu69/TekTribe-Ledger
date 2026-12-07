@@ -428,6 +428,33 @@ class GuiV020(unittest.TestCase):
         self.app._settle()
         self.assertTrue(self.indicator().startswith("All changes saved"))
 
+    def test_saving_through_a_form_reads_saving_then_saved(self):
+        """Found on the PC: the moment a form's entry landed, the corner said "Not saved yet" (the form only
+        stopped counting as unsaved when its window closed, after the write)."""
+        from tektribe_ledger.dialogs import InvoiceDialog, MoneyDialog
+        seen = []
+        original = self.app._on_write
+
+        def spy(event):
+            original(event)
+            seen.append((event, self.indicator()))
+        self.app.books.on_write = spy
+        d = MoneyDialog(self.app, "in")
+        d.v_amount.set("12.50")
+        self.assertEqual(self.app.save_state.state, PENDING)
+        d.ok()
+        self.assertTrue(d.done)
+        self.assertEqual(seen, [("begin", "Saving\u2026"), ("commit", "Saved \u2713")])
+        seen.clear()
+        d = InvoiceDialog(self.app)                     # a new customer: two writes (the person, then the invoice)
+        d.v_who.set("Brand New Customer")
+        d.lines[0]["desc"].set("Honey")
+        d.lines[0]["price"].set("12.99")
+        d.ok()
+        self.assertTrue(d.done)
+        self.assertEqual([e for e, _ in seen], ["begin", "commit", "begin", "commit"])
+        self.assertTrue(all(text in ("Saving\u2026", "Saved \u2713") for _, text in seen), seen)
+
     def test_a_form_whose_save_fails_stays_not_saved(self):
         from tektribe_ledger.dialogs import MoneyDialog
         d = MoneyDialog(self.app, "in")
