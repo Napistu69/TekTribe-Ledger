@@ -347,6 +347,7 @@ class App:
         note = ("\n\nA form is still open; what's in it isn't in the copy until you save it."
                 if self.save_state.state == PENDING else "")
         self.tell("Backup saved", f"A full copy of your ledger is saved at:\n{dest}{note}")
+        self.status(f"Backup saved: {dest}")
         return dest
 
     def backup_dialog(self):
@@ -361,6 +362,7 @@ class App:
             try:
                 self.books.backup_to(p)
                 self.tell("Copy saved", f"A full copy of your ledger is saved at:\n{p}")
+                self.status(f"Copy saved: {p}")
             except (BooksError, OSError, sqlite_errors()) as exc:
                 self.tell("Couldn't save the copy", str(exc), True)
 

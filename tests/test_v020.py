@@ -556,6 +556,15 @@ class GuiV020(unittest.TestCase):
         self.assertEqual(told[0][0], "Backup saved")
         self.assertIn(dest, told[0][1])
 
+    def test_status_line_shows_where_the_backup_went(self):
+        """Found on the PC: the status line kept only the message's first line, "...is saved at:", with no path."""
+        dest = self.app.backup_now()
+        self.assertIn(dest, self.app.statusbar.cget("text"))
+        with mock.patch("tektribe_ledger.gui.filedialog.asksaveasfilename",
+                        return_value=os.path.join(self.dir, "stick copy")):
+            self.app.backup_dialog()
+        self.assertIn(os.path.join(self.dir, "stick copy.tekledger"), self.app.statusbar.cget("text"))
+
     def test_backup_now_from_the_menu(self):
         fm = self.app.file_menu
         i = next(i for i in range(fm.index("end") + 1)
