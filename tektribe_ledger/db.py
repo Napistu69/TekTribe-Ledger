@@ -1,4 +1,4 @@
-"""The tomes file: one SQLite file the shop owns, with a double-entry ledger underneath.
+"""The ledger file: one SQLite file the shop owns, with a double-entry ledger underneath.
 
 Under the hood every event is a *transaction* made of *postings* (account, signed cents; debit > 0, credit < 0)
 that always add up to zero. The screens never show debits or credits: they speak of money in, money out,
@@ -16,7 +16,7 @@ Safety rules:
   * Opening never writes. A file is first checked through a read-only connection (SQLite header, our
     application id, schema version, quick_check); anything else is refused untouched.
   * Every change runs in one BEGIN IMMEDIATE ... COMMIT; a failure rolls the whole change back.
-  * Rollback journal (not WAL) and synchronous=FULL: the tomes stay one self-contained file.
+  * Rollback journal (not WAL) and synchronous=FULL: the ledger stays one self-contained file.
 """
 from __future__ import annotations
 
@@ -29,9 +29,9 @@ import sqlite3
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from . import money
+from . import LEDGER_EXT, is_ledger_path, money
 
-APPLICATION_ID = 0x54544B54        # "TTKT"
+APPLICATION_ID = 0x54544C47        # "TTLG": the marker in every TekTribe Ledger file; nothing else is opened
 SCHEMA_VERSION = 1
 SQLITE_HEADER = b"SQLite format 3\x00"
 
@@ -265,14 +265,14 @@ def _text(v) -> str:
 
 
 def _check_file(path: str) -> None:
-    """Validate an existing tomes file without writing a single byte."""
+    """Validate an existing ledger file without writing a single byte."""
     try:
         with open(path, "rb") as fh:
             head = fh.read(16)
     except OSError as exc:
         raise BooksError(f"Couldn't open the file: {exc.strerror or exc}.") from None
     if head != SQLITE_HEADER:
-        raise BooksError("This isn't a TekTribe Tomes file. Nothing was changed.")
+        raise BooksError("This isn't a TekTribe Ledger file. Nothing was changed.")
     uri = _ro_uri(path)
     try:
         con = sqlite3.connect(uri, uri=True)
@@ -282,12 +282,12 @@ def _check_file(path: str) -> None:
         app_id = con.execute("PRAGMA application_id").fetchone()[0]
         version = con.execute("PRAGMA user_version").fetchone()[0]
         if app_id != APPLICATION_ID:
-            raise BooksError("This is a database, but not a TekTribe Tomes file. Nothing was changed.")
+            raise BooksError("This is a database, but not a TekTribe Ledger file. Nothing was changed.")
         if version > SCHEMA_VERSION:
-            raise BooksError("These tomes were made by a newer TekTribe Tomes. Please update the app to open them.")
+            raise BooksError("This ledger was made by a newer TekTribe Ledger. Please update the app to open them.")
         ok = con.execute("PRAGMA quick_check").fetchone()[0]
         if ok != "ok":
-            raise BooksError("This tomes file looks damaged. Open a backup copy instead. Nothing was changed.")
+            raise BooksError("This ledger file looks damaged. Open a backup copy instead. Nothing was changed.")
     except sqlite3.DatabaseError as exc:
         raise BooksError(f"Couldn't read the file ({exc}). Nothing was changed.") from None
     finally:
@@ -300,11 +300,13 @@ def _ro_uri(path: str) -> str:
 
 
 class Books:
-    """An open tomes file. Use Books.create(path) or Books.open(path); close() when done."""
+    """An open ledger file. Use Books.create(path) or Books.open(path); close() when done."""
 
     def __init__(self, path: str, con: sqlite3.Connection):
         self.path = path
         self.con = con
+        # Told "begin", then "commit" or "rollback", around every change (the app's Saved indicator listens).
+        self.on_write = None
         self._sys = {r["system_key"]: r["id"] for r in con.execute(
             "SELECT id, system_key FROM accounts WHERE system_key IS NOT NULL")}
 
@@ -319,14 +321,18 @@ class Books:
 
     @classmethod
     def open(cls, path: str) -> "Books":
+        if not is_ledger_path(path):
+            raise BooksError(f"TekTribe Ledger only opens {LEDGER_EXT} files. Nothing was changed.")
         if not os.path.isfile(path):
-            raise BooksError("That tomes file doesn't exist (moved or renamed?).")
+            raise BooksError("That ledger file doesn't exist (moved or renamed?).")
         _check_file(path)
         return cls(path, cls._connect(path))
 
     @classmethod
     def create(cls, path: str) -> "Books":
-        """Make a new, empty tomes file. Refuses to replace an existing file."""
+        """Make a new, empty ledger file. Refuses to replace an existing file."""
+        if not is_ledger_path(path):
+            raise BooksError(f"A ledger file name has to end in {LEDGER_EXT}.")
         if os.path.exists(path):
             raise BooksError("A file with that name already exists. Pick another name, or open it instead.")
         tmp = path + ".creating"
@@ -364,27 +370,47 @@ class Books:
     def __exit__(self, *exc):
         self.close()
 
+    def _tell(self, event: str) -> None:
+        if self.on_write:
+            with contextlib.suppress(Exception):      # a display hiccup must never break a write
+                self.on_write(event)
+
+    @property
+    def application_id(self) -> int:
+        return self.con.execute("PRAGMA application_id").fetchone()[0]
+
     @contextlib.contextmanager
     def _write(self):
+        self._tell("begin")
         self.con.execute("BEGIN IMMEDIATE")
         try:
             yield self.con
         except BaseException:
             self.con.execute("ROLLBACK")
+            self._tell("rollback")
             raise
         else:
             self.con.execute("COMMIT")
+            self._tell("commit")
 
     def backup_to(self, dest: str) -> None:
-        """A consistent copy of the whole tomes file (safe while open)."""
+        """A consistent copy of the whole ledger file (safe while open). It's written beside the destination,
+        checked like any file being opened, and only then given its name. The open file itself is only read."""
         if os.path.abspath(dest) == os.path.abspath(self.path):
             raise BooksError("Pick a different file name for the copy.")
         tmp = dest + ".copying"
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(tmp)
         out = sqlite3.connect(tmp)
         try:
             self.con.backup(out)
-        finally:
             out.close()
+            _check_file(tmp)                           # the copy must open before it takes the name
+        except Exception:
+            out.close()
+            with contextlib.suppress(OSError):
+                os.remove(tmp)
+            raise
         os.replace(tmp, dest)
 
     # ------------------------------------------------------------------ ledger core
@@ -500,7 +526,7 @@ class Books:
     def contact(self, contact_id: int) -> Contact:
         r = self.con.execute("SELECT * FROM contacts WHERE id=?", (contact_id,)).fetchone()
         if not r:
-            raise BooksError("That person or business isn't in these tomes any more.")
+            raise BooksError("That person or business isn't in this ledger any more.")
         return Contact(r["name"], r["kind"], r["phone"], r["email"], r["address"], r["notes"], r["id"])
 
     def find_contact(self, name: str) -> int | None:
@@ -529,7 +555,7 @@ class Books:
             "(SELECT COUNT(*) FROM invoices WHERE contact_id=?) + (SELECT COUNT(*) FROM bills WHERE contact_id=?)",
             (contact_id,) * 3).fetchone()[0]
         if used:
-            raise BooksError("This person has money, invoices or bills recorded, so they stay in the tomes. "
+            raise BooksError("This person has money, invoices or bills recorded, so they stay in the ledger. "
                              "You can rename them, or remove those records first.")
         with self._write() as c:
             c.execute("DELETE FROM contacts WHERE id=?", (contact_id,))
@@ -541,7 +567,7 @@ class Books:
         return (r[0], r[1]) if r else ("", 0)
 
     def set_starting_cash(self, date: str, amount: int) -> None:
-        """What was in the till and bank when you started these tomes. 0 removes it. Setting it again replaces it."""
+        """What was in the till and bank when you started this ledger. 0 removes it. Setting it again replaces it."""
         amount = money.parse_money(amount, allow_negative=True, allow_zero=True)
         with self._write() as c:
             c.execute("DELETE FROM transactions WHERE kind='opening'")
@@ -686,7 +712,7 @@ class Books:
         r = self.con.execute("SELECT i.*, c.name AS cname FROM invoices i JOIN contacts c ON c.id=i.contact_id "
                              "WHERE i.id=?", (invoice_id,)).fetchone()
         if not r:
-            raise BooksError("That invoice isn't in these tomes any more.")
+            raise BooksError("That invoice isn't in this ledger any more.")
         lines = [Line(l["description"], Decimal(l["qty"]), l["unit_cents"], l["account_id"]) for l in self.con.execute(
             "SELECT * FROM invoice_lines WHERE invoice_id=? ORDER BY position", (invoice_id,))]
         return Invoice(r["contact_id"], r["date"], lines, r["number"], r["due_date"], Decimal(r["tax_rate"]),
@@ -829,7 +855,7 @@ class Books:
         r = self.con.execute("SELECT b.*, c.name AS cname FROM bills b JOIN contacts c ON c.id=b.contact_id "
                              "WHERE b.id=?", (bill_id,)).fetchone()
         if not r:
-            raise BooksError("That bill isn't in these tomes any more.")
+            raise BooksError("That bill isn't in this ledger any more.")
         return Bill(r["contact_id"], r["date"], r["amount"], r["account_id"], r["reference"], r["description"],
                     r["due_date"], r["id"], r["cname"], self._paid_on_bill(bill_id))
 

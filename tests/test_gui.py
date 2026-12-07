@@ -1,14 +1,14 @@
 """GUI tests: they drive the real windows. They need a display (Windows, or `xvfb-run -a` on Linux) and skip
 themselves without one. The 4K test needs a 3000+ px wide screen:
     xvfb-run -a -s '-screen 0 3840x2160x24' python -m unittest discover -s tests -v
-Settings go to a temp folder; every tomes file is invented sample data."""
+Settings go to a temp folder; every ledger file is invented sample data."""
 import os
 import shutil
 import tempfile
 import tkinter as tk
 import unittest
 
-os.environ["TEKTRIBE_TOMES_CONFIG"] = os.path.join(tempfile.mkdtemp(prefix="books-gui-cfg-"), "config.json")
+os.environ["TEKTRIBE_LEDGER_CONFIG"] = os.path.join(tempfile.mkdtemp(prefix="books-gui-cfg-"), "config.json")
 
 
 def _display_ok():
@@ -24,12 +24,12 @@ HAVE_DISPLAY = _display_ok()
 
 if HAVE_DISPLAY:
     import fixtures
-    from tektribe_tomes import config, dates, dialogs, scaling
-    from tektribe_tomes import theme as T
-    from tektribe_tomes.db import Books
-    from tektribe_tomes.gui import PAGES, App
-    from tektribe_tomes.settings import Settings
-    from tektribe_tomes.ui import row_height
+    from tektribe_ledger import config, dates, dialogs, scaling
+    from tektribe_ledger import theme as T
+    from tektribe_ledger.db import Books
+    from tektribe_ledger.gui import PAGES, App
+    from tektribe_ledger.settings import Settings
+    from tektribe_ledger.ui import row_height
 
 
 def pump(root, n=3):
@@ -252,14 +252,14 @@ class Dialogs(GuiBase):
         self.assertTrue(os.path.isfile(self.app.save_report_csv(os.path.join(self.dir, "r.csv"))))
 
     def test_switching_books_files(self):
-        other = os.path.join(self.dir, "second.tektomes")
-        self.assertTrue(self.app.new_books(other[:-len(".tektomes")]))
+        other = os.path.join(self.dir, "second.tekledger")
+        self.assertTrue(self.app.new_books(other[:-len(".tekledger")]))
         self.assertEqual(self.app.books.path, other)
         self.assertEqual(self.app.books.counts()["contacts"], 0)
         self.assertTrue(self.app.open_books(self.path))
         self.assertGreater(self.app.books.counts()["contacts"], 0)
-        self.assertEqual(self.app.settings.recent_tomes[:2], [os.path.abspath(self.path), os.path.abspath(other)])
-        bad = os.path.join(self.dir, "x.tektomes")
+        self.assertEqual(self.app.settings.recent_ledgers[:2], [os.path.abspath(self.path), os.path.abspath(other)])
+        bad = os.path.join(self.dir, "x.tekledger")
         with open(bad, "w") as fh:
             fh.write("not books")
         self.assertFalse(self.app.open_books(bad))

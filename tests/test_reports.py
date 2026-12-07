@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 
 import fixtures
-from tektribe_tomes import importer, reports
-from tektribe_tomes.db import Books, BooksError
+from tektribe_ledger import importer, reports
+from tektribe_ledger.db import Books, BooksError
 
 
 def read(path):
@@ -100,7 +100,7 @@ class Reports(unittest.TestCase):
 
     def test_exported_csv_imports_back(self):
         reports.export_everything(self.b, os.path.join(self.dir, "all"))
-        fresh = Books.create(os.path.join(self.dir, "fresh.tektomes"))
+        fresh = Books.create(os.path.join(self.dir, "fresh.tekledger"))
         data = importer.read_csv(os.path.join(self.dir, "all", "contacts.csv"))
         res = importer.import_contacts(fresh, data, importer.guess_mapping(data.header, importer.CONTACT_FIELDS))
         self.assertEqual(res.added, len(self.b.contacts()))
@@ -111,7 +111,7 @@ class Reports(unittest.TestCase):
 class Import(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="books-imp-")
-        self.b = Books.create(os.path.join(self.dir, "s.tektomes"))
+        self.b = Books.create(os.path.join(self.dir, "s.tekledger"))
 
     def tearDown(self):
         self.b.close()

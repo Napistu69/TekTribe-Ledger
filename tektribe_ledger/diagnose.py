@@ -1,5 +1,5 @@
-"""`TekTribeTomes.exe --diagnose out.json`: a self-check for the build (no window, no network).
-Creates throwaway tomes in a temp folder, records a sale, a tab, an invoice, makes a PDF and checks the ledger."""
+"""`TekTribeLedger.exe --diagnose out.json`: a self-check for the build (no window, no network).
+Creates a throwaway ledger in a temp folder, records a sale, a tab, an invoice, makes a PDF and checks the ledger."""
 from __future__ import annotations
 
 import json
@@ -17,7 +17,7 @@ def run(out_path: str | None) -> int:
     result = {"app": APP_NAME, "version": APP_VERSION, "python": sys.version.split()[0],
               "platform": platform.platform(), "frozen": bool(getattr(sys, "frozen", False)),
               "dpi_awareness": scaling.make_dpi_aware()}
-    tmp = tempfile.mkdtemp(prefix="tektomes-diag-")
+    tmp = tempfile.mkdtemp(prefix="tekledger-diag-")
     try:
         import reportlab
         import tkinter
@@ -25,7 +25,7 @@ def run(out_path: str | None) -> int:
         from .pdf import Shop, invoice_pdf
         result["tk"] = tkinter.TkVersion
         result["reportlab"] = reportlab.Version
-        b = Books.create(os.path.join(tmp, "diag.tektomes"))
+        b = Books.create(os.path.join(tmp, "diag.tekledger"))
         sales = b.find_or_add_category("Sales", "in")
         cid = b.save_contact(Contact("Diagnose Café"))
         b.record_money("in", "2026-01-02", 1250, sales)

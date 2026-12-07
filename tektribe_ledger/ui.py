@@ -173,10 +173,18 @@ def style_titlebar(win, dark: bool) -> None:
 
 class Dialog:
     """A themed child window with a body, an error line and a button row. Subclasses fill self.body and
-    implement save() -> raise ValueError/BooksError with a plain message to keep the window open."""
+    implement save() -> raise ValueError/BooksError with a plain message to keep the window open.
+
+    A form that writes to the ledger reports itself to the app as "not saved yet" from the first change you
+    make in it until it's saved or closed, so the Saved indicator never claims more than is in the file."""
+
+    edits_ledger = True          # False for Settings, About, and forms whose buttons save at once
+    starts_dirty = False         # True when opening the form already means work is waiting (CSV import)
 
     def __init__(self, app, title: str, ok_text: str = "Save", extra_buttons=(), cancel: bool = True):
         self.app = app
+        self.dirty = False
+        self._watching = False
         f = app.fonts
         self.win = tk.Toplevel(app.root, bg=T.VOID_PANEL)
         self.win.withdraw()
@@ -228,6 +236,7 @@ class Dialog:
         self.win.deiconify()
         scaling.clamp_when_mapped(self.win)
         self.win.bind("<Return>", self._enter)
+        self._watch()
         if focus is not None:
             focus.focus_set()
         try:
@@ -235,6 +244,38 @@ class Dialog:
         except tk.TclError:
             pass
         return self
+
+    # ------------------------------------------------------------------ "not saved yet" tracking
+    def _watch(self):
+        if not self.edits_ledger:
+            return
+        self._watching = True
+        self.watch(self.__dict__.values())
+        for w in _descendants(self.win):
+            if isinstance(w, tk.Text):
+                w.edit_modified(False)
+                w.bind("<<Modified>>", lambda e: e.widget.edit_modified() and self.mark_dirty(), add="+")
+        if self.starts_dirty:
+            self.mark_dirty()
+
+    def watch(self, items, depth: int = 0):
+        """Mark the form changed when any of these Tk variables (also inside dicts/lists) is written."""
+        if not self._watching or depth > 3:
+            return
+        for v in items:
+            if isinstance(v, tk.Variable):
+                v.trace_add("write", lambda *_: self.mark_dirty())
+            elif isinstance(v, dict):
+                self.watch(v.values(), depth + 1)
+            elif isinstance(v, (list, tuple)):
+                self.watch(v, depth + 1)
+
+    def mark_dirty(self):
+        if self._watching and not self.done and not self.dirty:
+            self.dirty = True
+            hook = getattr(self.app, "form_changed", None)
+            if hook:
+                hook(self, True)
 
     def _enter(self, event):
         if isinstance(event.widget, tk.Text):
@@ -267,8 +308,19 @@ class Dialog:
 
     def close(self):
         self.done = True
+        if self.dirty or self.starts_dirty:
+            self.dirty = False
+            hook = getattr(self.app, "form_changed", None)
+            if hook:
+                hook(self, False)
         try:
             self.win.grab_release()
             self.win.destroy()
         except tk.TclError:
             pass
+
+
+def _descendants(w):
+    for c in w.winfo_children():
+        yield c
+        yield from _descendants(c)

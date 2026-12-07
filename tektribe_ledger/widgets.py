@@ -112,7 +112,7 @@ class StatusPill(tk.Canvas):
 
 
 def logo_image(size_px: int, master=None):
-    """The Tomes logo as a Tk image about size_px wide. Crisp at any scale when Pillow is there
+    """The Ledger logo as a Tk image about size_px wide. Crisp at any scale when Pillow is there
     (it is a normal dependency); otherwise falls back to the nearest pre-rendered PNG.
 
     `master` must be the window that will show the image. Tk images belong to one window; creating

@@ -1,4 +1,4 @@
-"""Hands-on PC smoke for TekTribe Tomes. Writes only under %USERPROFILE%\\TekTribeTools."""
+"""Hands-on PC smoke for TekTribe Ledger. Writes only under %USERPROFILE%\\TekTribeTools."""
 from __future__ import annotations
 
 import ctypes
@@ -15,25 +15,25 @@ from decimal import Decimal
 from pathlib import Path
 
 TOOLS = Path(os.environ["USERPROFILE"]) / "TekTribeTools"
-WORK = TOOLS / "tomes-pc-test"
-SHOTS = TOOLS / "tomes-pc-shots"
-SRC = TOOLS / "tomes-src" / "tektribe-tomes"
-EXE = TOOLS / "build-tomes" / "dist" / "TekTribeTomes.exe"
+WORK = TOOLS / "ledger-pc-test"
+SHOTS = TOOLS / "ledger-pc-shots"
+SRC = TOOLS / "ledger-src" / "tektribe-ledger"
+EXE = TOOLS / "build-ledger" / "dist" / "TekTribeLedger.exe"
 REPORT = WORK / "smoke-report.txt"
 CONFIG = WORK / "config.json"
 
-os.environ["TEKTRIBE_TOMES_CONFIG"] = str(CONFIG)
+os.environ["TEKTRIBE_LEDGER_CONFIG"] = str(CONFIG)
 sys.path.insert(0, str(SRC))
 
 from PIL import ImageGrab  # noqa: E402
 
 import tkinter as tk  # noqa: E402
-from tektribe_tomes import APP_NAME, scaling  # noqa: E402
-from tektribe_tomes.db import Bill, Books, Contact, Invoice, Line  # noqa: E402
-from tektribe_tomes.gui import App  # noqa: E402
-from tektribe_tomes.pdf import Shop, invoice_pdf  # noqa: E402
-from tektribe_tomes.settings import SUGGESTED_PAYMENT_NOTE, Settings  # noqa: E402
-from tektribe_tomes import dates, dialogs, reports  # noqa: E402
+from tektribe_ledger import APP_NAME, scaling  # noqa: E402
+from tektribe_ledger.db import Bill, Books, Contact, Invoice, Line  # noqa: E402
+from tektribe_ledger.gui import App  # noqa: E402
+from tektribe_ledger.pdf import Shop, invoice_pdf  # noqa: E402
+from tektribe_ledger.settings import SUGGESTED_PAYMENT_NOTE, Settings  # noqa: E402
+from tektribe_ledger import dates, dialogs, reports  # noqa: E402
 
 user32 = ctypes.windll.user32
 dwmapi = ctypes.windll.dwmapi
@@ -175,7 +175,7 @@ def main() -> int:
     WORK.mkdir(parents=True, exist_ok=True)
     SHOTS.mkdir(parents=True, exist_ok=True)
     now = datetime.now().astimezone()
-    log(f"TekTribe Tomes PC smoke — {now.strftime('%Y-%m-%d %H:%M:%S %Z')} (PC local time)")
+    log(f"TekTribe Ledger PC smoke — {now.strftime('%Y-%m-%d %H:%M:%S %Z')} (PC local time)")
     log(f"SRC={SRC}")
     log(f"EXE={EXE}")
     log(f"WORK={WORK}")
@@ -203,7 +203,7 @@ def main() -> int:
     exe_size = EXE.stat().st_size
     log(f"EXE SHA-256={exe_hash}")
     log(f"EXE size={exe_size} bytes ({exe_size/1_000_000:.1f} MB)")
-    (WORK / "TekTribeTomes.exe.sha256").write_text(f"{exe_hash}  TekTribeTomes.exe\n", encoding="ascii")
+    (WORK / "TekTribeLedger.exe.sha256").write_text(f"{exe_hash}  TekTribeLedger.exe\n", encoding="ascii")
     ok("exe hash recorded", exe_hash)
 
     # ------------------------------------------------------------------ in-process GUI
@@ -216,19 +216,19 @@ def main() -> int:
     s.check_updates_on_start = False
     app = App(root, s, interactive=False)
     pump(root)
-    books_path = WORK / "Corner Market.tektomes"
+    books_path = WORK / "Corner Market.tekledger"
     if books_path.exists():
-        fail("new tomes file is fresh", "already exists")
+        fail("new ledger file is fresh", "already exists")
     if not app.new_books(str(books_path)):
-        fail("create new .tektomes file", "App.new_books returned False")
+        fail("create new .tekledger file", "App.new_books returned False")
         root.destroy()
         Path(REPORT).write_text("\n".join(LINES) + "\n", encoding="utf-8")
         return 1
     pump(root)
     if not books_path.is_file():
-        fail("create new .tektomes file", "file not on disk")
+        fail("create new .tekledger file", "file not on disk")
     else:
-        ok("create new .tektomes file", str(books_path))
+        ok("create new .tekledger file", str(books_path))
 
     b = app.books
     sales = b.find_or_add_category("Sales", "in")
@@ -319,7 +319,7 @@ def main() -> int:
     else:
         fail("export everything", f"only {files}")
 
-    backup = WORK / "Corner Market backup.tektomes"
+    backup = WORK / "Corner Market backup.tekledger"
     b.backup_to(str(backup))
     if not backup.is_file():
         fail("save a backup copy", "file missing")
@@ -357,10 +357,10 @@ def main() -> int:
         for c in w.winfo_children():
             _walk(c)
     _walk(a.win)
-    if any("TekTribe Tomes" == t for t in texts) and any("overseer.ae" in str(t) for t in texts):
-        ok("About shows TekTribe Tomes", "and overseer.ae link")
+    if any("TekTribe Ledger" == t for t in texts) and any("overseer.ae" in str(t) for t in texts):
+        ok("About shows TekTribe Ledger", "and overseer.ae link")
     else:
-        fail("About shows TekTribe Tomes", f"labels={texts[:12]}")
+        fail("About shows TekTribe Ledger", f"labels={texts[:12]}")
     a.cancel()
 
     # 4K / DPI + dark title bar
@@ -387,7 +387,7 @@ def main() -> int:
         fail("dark title bar", f"DWM attr={dark}")
 
     # ------------------------------------------------------------------ read-only hash check on a copy
-    safety = WORK / "safety-copy.tektomes"
+    safety = WORK / "safety-copy.tekledger"
     shutil.copy2(books_path, safety)
     before = sha256(safety)
     (WORK / "safety-hash-before.txt").write_text(before + "\n", encoding="ascii")
@@ -400,7 +400,7 @@ def main() -> int:
         for name in reports.REPORTS:
             reports.run(ro, name, "2026-01-01", "2026-12-31")
         reports.export_everything(ro, str(WORK / "safety-export"))
-        ro.backup_to(str(WORK / "safety-backup.tektomes"))
+        ro.backup_to(str(WORK / "safety-backup.tekledger"))
     after = sha256(safety)
     (WORK / "safety-hash-after.txt").write_text(after + "\n", encoding="ascii")
     if before == after:
@@ -462,30 +462,30 @@ def main() -> int:
 
     # ------------------------------------------------------------------ real exe on the desktop
     env = os.environ.copy()
-    env["TEKTRIBE_TOMES_CONFIG"] = str(CONFIG)
-    # Don't let the exe create Documents\TekTribe Tomes — config already points at WORK.
+    env["TEKTRIBE_LEDGER_CONFIG"] = str(CONFIG)
+    # Don't let the exe create Documents\TekTribe Ledger — config already points at WORK.
     popen = subprocess.Popen([str(EXE), str(books_path)], env=env)
     hwnd = None
     title = ""
     t0 = time.time()
     while time.time() - t0 < 20:
         for h, t in enum_windows():
-            if "TekTribe Tomes" in t and "Corner Market" in t:
+            if "TekTribe Ledger" in t and "Corner Market" in t:
                 hwnd, title = h, t
                 break
         if hwnd:
             break
         time.sleep(0.3)
     if not hwnd:
-        # fallback: any Tomes window from this pid
+        # fallback: any Ledger window from this pid
         for h, t in enum_windows():
             pid = wintypes.DWORD()
             user32.GetWindowThreadProcessId(h, ctypes.byref(pid))
-            if pid.value == popen.pid and "Tomes" in t:
+            if pid.value == popen.pid and "Ledger" in t:
                 hwnd, title = h, t
                 break
     if hwnd:
-        ok("exe opened the tomes file", title)
+        ok("exe opened the ledger file", title)
         time.sleep(1.0)
         # screenshot the exe frame
         rc = RECT()
@@ -512,7 +512,7 @@ def main() -> int:
         else:
             fail("exe exited after close", f"code={code}")
     else:
-        fail("exe opened the tomes file", f"no window (pid={popen.pid})")
+        fail("exe opened the ledger file", f"no window (pid={popen.pid})")
         popen.kill()
 
     # Re-hash live file after the exe opened it (exe may write nothing if just viewing)
@@ -534,6 +534,6 @@ if __name__ == "__main__":
     except Exception:
         import traceback
         log(traceback.format_exc())
-        Path(os.environ.get("TEKTRIBE_TOMES_CONFIG", ".")).parent.mkdir(parents=True, exist_ok=True)
+        Path(os.environ.get("TEKTRIBE_LEDGER_CONFIG", ".")).parent.mkdir(parents=True, exist_ok=True)
         REPORT.write_text("\n".join(LINES) + "\n", encoding="utf-8")
         raise

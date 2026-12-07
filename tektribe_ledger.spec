@@ -1,6 +1,6 @@
-# PyInstaller spec for TekTribe Tomes.
+# PyInstaller spec for TekTribe Ledger.
 #
-#   pyinstaller --noconfirm --clean tektribe_tomes.spec
+#   pyinstaller --noconfirm --clean tektribe_ledger.spec
 #
 # One-file, windowed, no UPX (UPX-packed exes trip far more antivirus false positives).
 import os
@@ -12,7 +12,7 @@ block_cipher = None
 here = os.path.abspath(SPECPATH)
 is_win = sys.platform.startswith("win")
 
-# One version for everything: tektribe_tomes/__init__.py -> the exe's Windows version resource.
+# One version for everything: tektribe_ledger/__init__.py -> the exe's Windows version resource.
 sys.path.insert(0, os.path.join(here, "tools"))
 import version_info as _vi  # noqa: E402
 
@@ -41,7 +41,7 @@ a = Analysis(
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 exe = EXE(
     pyz, a.scripts, a.binaries, a.datas, [],
-    name="TekTribeTomes",
+    name="TekTribeLedger",
     console=False,               # GUI app, no console window
     upx=False,
     icon=os.path.join(here, "assets", "icon.ico") if is_win else None,

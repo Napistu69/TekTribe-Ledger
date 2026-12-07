@@ -13,15 +13,15 @@ import tkinter as tk
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "tests"))
-TMP = tempfile.mkdtemp(prefix="books-shots-")
-os.environ["TEKTRIBE_TOMES_CONFIG"] = os.path.join(TMP, "config.json")
+TMP = tempfile.mkdtemp(prefix="ledger-shots-")
+os.environ["TEKTRIBE_LEDGER_CONFIG"] = os.path.join(TMP, "config.json")
 
 from PIL import ImageGrab  # noqa: E402
 
 import fixtures  # noqa: E402
-from tektribe_tomes import dialogs  # noqa: E402
-from tektribe_tomes.gui import App  # noqa: E402
-from tektribe_tomes.settings import SUGGESTED_PAYMENT_NOTE, Settings  # noqa: E402
+from tektribe_ledger import dialogs  # noqa: E402
+from tektribe_ledger.gui import App  # noqa: E402
+from tektribe_ledger.settings import SUGGESTED_PAYMENT_NOTE, Settings  # noqa: E402
 
 
 def grab(win, path):
@@ -30,6 +30,18 @@ def grab(win, path):
     x, y, w, h = win.winfo_rootx(), win.winfo_rooty(), win.winfo_width(), win.winfo_height()
     ImageGrab.grab(bbox=(x, y, x + w, y + h), xdisplay=os.environ.get("DISPLAY")).save(path, optimize=True)
     print("saved", path, f"{w}x{h}")
+
+
+def grab_union(wins, path):
+    """One picture covering several windows (the main window plus a menu or form on top of it)."""
+    for w in wins:
+        w.update()
+        w.update_idletasks()
+    boxes = [(w.winfo_rootx(), w.winfo_rooty(), w.winfo_rootx() + w.winfo_width(), w.winfo_rooty() + w.winfo_height())
+             for w in wins]
+    bbox = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    ImageGrab.grab(bbox=bbox, xdisplay=os.environ.get("DISPLAY")).save(path, optimize=True)
+    print("saved", path, f"{bbox[2] - bbox[0]}x{bbox[3] - bbox[1]}")
 
 
 def main(out, four_k=False):
@@ -56,6 +68,17 @@ def main(out, four_k=False):
     inv = [i for i in app.books.invoices() if len(i.lines) > 1][0]
     d = dialogs.InvoiceDialog(app, app.books.invoice(inv.id))
     grab(d.win, os.path.join(out, f"{pre}dark-invoice.png"))
+    d.cancel()
+    app.show("Home")
+    menu = app.file_menu
+    menu.post(root.winfo_rootx() + 20, root.winfo_rooty() + 20)
+    grab_union([root, menu], os.path.join(out, f"{pre}dark-file-menu.png"))
+    menu.unpost()
+    app.show("Money in & out")
+    d = dialogs.MoneyDialog(app, "in")
+    d.win.geometry(f"+{root.winfo_rootx() + 260}+{root.winfo_rooty() + 120}")
+    d.v_amount.set("12.")                      # half typed: the corner says "Not saved yet"
+    grab_union([root, d.win], os.path.join(out, f"{pre}dark-not-saved.png"))
     d.cancel()
     if four_k:
         root.destroy()

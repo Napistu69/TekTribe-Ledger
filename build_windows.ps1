@@ -1,5 +1,5 @@
 <#
-  Build TekTribeTomes.exe natively on Windows with PyInstaller.
+  Build TekTribeLedger.exe natively on Windows with PyInstaller.
 
   Usage (from the folder holding this script):
     powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
@@ -12,7 +12,7 @@
       except the update check, and only if you click it or switch it on.
 #>
 param(
-  [string]$BuildRoot = (Join-Path $env:USERPROFILE "TekTribeTools\build-tomes"),
+  [string]$BuildRoot = (Join-Path $env:USERPROFILE "TekTribeTools\build-ledger"),
   [string]$Python = "py",
   [switch]$RunTests
 )
@@ -28,7 +28,7 @@ function Assert-NotProtected([string]$Path, [string]$What) {
 Assert-NotProtected $Src "Source folder"
 Assert-NotProtected $BuildRoot "Build root"
 
-Write-Host "== TekTribe Tomes build ==" -ForegroundColor Yellow
+Write-Host "== TekTribe Ledger build ==" -ForegroundColor Yellow
 Write-Host "Source:     $Src"
 Write-Host "Build root: $BuildRoot"
 
@@ -38,7 +38,7 @@ $Dist = Join-Path $BuildRoot "dist"
 New-Item -ItemType Directory -Force -Path $BuildRoot | Out-Null
 if (Test-Path $Work) { Remove-Item -Recurse -Force $Work }   # only our own copy under BuildRoot
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
-foreach ($item in @("app.py", "tektribe_tomes", "assets", "docs", "tests", "tools", "tektribe_tomes.spec",
+foreach ($item in @("app.py", "tektribe_ledger", "assets", "docs", "tests", "tools", "tektribe_ledger.spec",
                     "requirements.txt", "requirements-build.txt",
                     "LICENSE", "NOTICE", "CHANGELOG.md", "README.md", "build_windows.ps1", ".github")) {
   Copy-Item -Recurse -Force (Join-Path $Src $item) $Work
@@ -63,12 +63,12 @@ if ($RunTests) {
 }
 
 Push-Location $Work
-& $Py -m PyInstaller --noconfirm --clean --distpath $Dist --workpath (Join-Path $BuildRoot "work") tektribe_tomes.spec
+& $Py -m PyInstaller --noconfirm --clean --distpath $Dist --workpath (Join-Path $BuildRoot "work") tektribe_ledger.spec
 $code = $LASTEXITCODE
 Pop-Location
 if ($code -ne 0) { throw "PyInstaller failed" }
 
-$Exe = Join-Path $Dist "TekTribeTomes.exe"
+$Exe = Join-Path $Dist "TekTribeLedger.exe"
 $Diag = Join-Path $Dist "diagnose.json"
 Start-Process -FilePath $Exe -ArgumentList @("--diagnose", "`"$Diag`"") -Wait   # windowed exe: wait for it
 $hash = (Get-FileHash -Algorithm SHA256 $Exe).Hash

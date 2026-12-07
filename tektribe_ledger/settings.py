@@ -1,10 +1,10 @@
-"""User settings (shop details for invoices, money format, look, default tomes file)."""
+"""User settings (shop details for invoices, money format, look, default ledger file)."""
 from __future__ import annotations
 
 import os
 from dataclasses import asdict, dataclass, field, fields
 
-from . import config, theme
+from . import config, is_ledger_path, theme
 from .pdf import PAPER, Shop
 from .scaling import UI_SCALE_CHOICES, UI_SCALE_MAX
 
@@ -27,9 +27,9 @@ class Settings:
     currency: str = "$"
     paper: str = "Letter"
     default_tax: str = "0"
-    # tomes files
-    default_tomes: str = ""
-    recent_tomes: list = field(default_factory=list)
+    # ledger files
+    default_ledger: str = ""
+    recent_ledgers: list = field(default_factory=list)
     # look
     theme: str = theme.DEFAULT_THEME
     font_family: str = ""             # "" = automatic (Segoe UI on Windows)
@@ -48,7 +48,7 @@ class Settings:
 
     @classmethod
     def from_dict(cls, raw: dict | None) -> "Settings":
-        raw = raw if isinstance(raw, dict) else {}
+        raw = config.migrate_legacy(raw) if isinstance(raw, dict) else {}   # 0.1.x key names still work
         s = cls()
         for f in fields(cls):
             if f.name not in raw:
@@ -72,7 +72,10 @@ class Settings:
         if s.paper not in PAPER:
             s.paper = "Letter"
         s.currency = s.currency[:4]
-        s.recent_tomes = [p for p in s.recent_tomes if isinstance(p, str) and p][:RECENT_MAX]
+        # only .tekledger files are ledgers: any other path (say a .tektomes from 0.1) is dropped, never opened
+        s.recent_ledgers = [p for p in s.recent_ledgers if isinstance(p, str) and is_ledger_path(p)][:RECENT_MAX]
+        if s.default_ledger and not is_ledger_path(s.default_ledger):
+            s.default_ledger = ""
         return s
 
     @classmethod
@@ -82,10 +85,10 @@ class Settings:
     def save(self) -> None:
         config.save(self.to_dict())
 
-    def remember_tomes(self, path: str) -> None:
+    def remember_ledger(self, path: str) -> None:
         path = os.path.abspath(path)
-        self.recent_tomes = [path] + [p for p in self.recent_tomes if os.path.abspath(p) != path]
-        self.recent_tomes = self.recent_tomes[:RECENT_MAX]
+        self.recent_ledgers = [path] + [p for p in self.recent_ledgers if os.path.abspath(p) != path]
+        self.recent_ledgers = self.recent_ledgers[:RECENT_MAX]
 
     @staticmethod
     def scale_label(percent: int) -> str:

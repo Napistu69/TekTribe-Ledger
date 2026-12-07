@@ -65,13 +65,13 @@ class MoneyDialog(Dialog):
 
 
 class StartingCashDialog(Dialog):
-    """What was in the till and bank on the day these tomes start, so 'In the till & bank' is right."""
+    """What was in the till and bank on the day this ledger starts, so 'In the till & bank' is right."""
 
     def __init__(self, app):
         super().__init__(app, "Starting cash")
         f = app.fonts.body
         d, amt = app.books.starting_cash()
-        label(self.body, "How much was in the till and the bank when you started these tomes?\n"
+        label(self.body, "How much was in the till and the bank when you started this ledger?\n"
               "Type 0 to remove it.", f).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, px(6)))
         self.v_date = tk.StringVar(value=d or dates.today())
         self.v_amount = tk.StringVar(value=money.plain(amt))
@@ -286,6 +286,9 @@ class InvoiceDialog(Dialog):
             v[k].trace_add("write", lambda *_: self.refresh_totals())
         self.lines.append(rec)
         self.refresh_totals()
+        if self._watching:              # a line added after the form opened is a change, and is watched too
+            self.watch([v])
+            self.mark_dirty()
         return rec
 
     def remove_line(self, rec):
@@ -293,6 +296,7 @@ class InvoiceDialog(Dialog):
             w.destroy()
         self.lines.remove(rec)
         self.refresh_totals()
+        self.mark_dirty()
 
     def collect_lines(self, strict=True) -> list[Line]:
         out = []
@@ -350,6 +354,8 @@ class InvoiceDialog(Dialog):
 
 
 class CategoriesDialog(Dialog):
+    edits_ledger = False        # Add / Rename / Remove each save at once
+
     def __init__(self, app):
         super().__init__(app, "Categories", "Done", cancel=False)
         f = app.fonts
@@ -412,6 +418,7 @@ class CategoriesDialog(Dialog):
 
 class ImportDialog(Dialog):
     """Bring in people or money rows from a CSV: pick the file, match columns, check, import."""
+    starts_dirty = True         # the rows aren't in the ledger until you press Import
 
     def __init__(self, app, what: str, path: str):
         self.what = what
@@ -468,6 +475,8 @@ class ImportDialog(Dialog):
 
 # -------------------------------------------------------------------------------------------- Settings
 class SettingsDialog(Dialog):
+    edits_ledger = False        # settings live in the settings file, not the ledger
+
     def __init__(self, app):
         super().__init__(app, "Settings", "Save")
         s = app.settings
@@ -477,7 +486,7 @@ class SettingsDialog(Dialog):
         b = scroll.body
         self.v = {k: tk.StringVar(value=str(getattr(s, k))) for k in (
             "shop_name", "shop_phone", "shop_email", "shop_extra", "invoice_footer", "logo_path", "payment_note",
-            "currency", "paper", "default_tax", "default_tomes")}
+            "currency", "paper", "default_tax", "default_ledger")}
         self.v_theme = tk.StringVar(value=T.PRESETS[s.theme]["label"])
         self.v_font = tk.StringVar(value=s.font_family or "Automatic (Segoe UI)")
         self.v_size = tk.StringVar(value=str(s.font_size))
@@ -521,10 +530,10 @@ class SettingsDialog(Dialog):
         r += 1
         self.grid_row(r, "Invoice paper", combo(b, self.v["paper"], ["Letter", "A4"], f.body, 10), b)
         r += 1
-        section("Tomes file", r)
+        section("Ledger file", r)
         r += 1
         bk = tk.Frame(b, bg=T.VOID_PANEL)
-        entry(bk, self.v["default_tomes"], f.body, 32).pack(side="left", fill="x", expand=True)
+        entry(bk, self.v["default_ledger"], f.body, 32).pack(side="left", fill="x", expand=True)
         FlatButton(bk, "Use the open one", self.use_current, "secondary", f.small).pack(side="left", padx=(px(6), 0))
         self.grid_row(r, "Open at start", bk, b)
         r += 1
@@ -546,7 +555,7 @@ class SettingsDialog(Dialog):
         ttk.Checkbutton(b, text="Check GitHub for a new version when the app starts (off by default)",
                         variable=self.v_updates).grid(row=r, column=0, columnspan=3, sticky="w")
         r += 1
-        label(b, "The only time the app goes online. It sends nothing about you or your tomes.", f.small,
+        label(b, "The only time the app goes online. It sends nothing about you or your ledger.", f.small,
               muted=True).grid(row=r, column=0, columnspan=3, sticky="w")
         r += 1
         links = tk.Frame(b, bg=T.VOID_PANEL)
@@ -568,7 +577,7 @@ class SettingsDialog(Dialog):
 
     def use_current(self):
         if self.app.books:
-            self.v["default_tomes"].set(self.app.books.path)
+            self.v["default_ledger"].set(self.app.books.path)
 
     def save(self):
         s = self.app.settings.from_dict(self.app.settings.to_dict())
@@ -592,6 +601,8 @@ class SettingsDialog(Dialog):
 
 
 class AboutDialog(Dialog):
+    edits_ledger = False
+
     def __init__(self, app):
         super().__init__(app, "About", "Close", extra_buttons=[("Copy details", self.copy)], cancel=False)
         f = app.fonts
@@ -605,7 +616,7 @@ class AboutDialog(Dialog):
         label(txt, APP_NAME, f.title).pack(anchor="w")
         label(txt, f"Version {APP_VERSION}", f.body, muted=True).pack(anchor="w")
         label(self.body, "Free bookkeeping, invoices and community tabs for small shops. Built for the Tribe; "
-              "asks nothing in return. No account, no cloud, no tracking, no paywall. Your tomes are one file on "
+              "asks nothing in return. No account, no cloud, no tracking, no paywall. Your ledger is one file on "
               "this PC, and Export everything gives you all of it as plain CSV at any time.",
               f.body, wraplength=px(520)).pack(fill="x", pady=(px(12), px(8)))
         grid = tk.Frame(self.body, bg=T.VOID_PANEL)
@@ -624,7 +635,7 @@ class AboutDialog(Dialog):
         app = self.app
         return [("Licence", f"{APP_LICENSE} · {APP_COPYRIGHT}"),
                 ("Built with", "Python and Tk · ReportLab (BSD) for PDFs · Pillow (MIT-CMU) · DejaVu fonts (free licence)"),
-                ("Tomes file", app.books.path if app.books else "none open"),
+                ("Ledger file", app.books.path if app.books else "none open"),
                 ("Settings file", config.config_path()),
                 ("Display", app.display_summary())]
 

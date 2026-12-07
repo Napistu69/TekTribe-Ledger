@@ -7,13 +7,17 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
-from . import APP_NAME, APP_VERSION, TOMES_EXT, config, dates, gcguard, money, reports, scaling, updates
+import datetime as dt
+
+from . import (APP_NAME, APP_VERSION, LEDGER_EXT, config, dates, gcguard, is_ledger_path, money,
+               reports, scaling, updates)
 from . import theme as T
 from .db import STATUS_LABELS, Books, BooksError, Contact
 from .dialogs import (AboutDialog, BillDialog, CategoriesDialog, ContactDialog, ImportDialog, InvoiceDialog,
                       KIND_LABELS, MoneyDialog, NO_ONE, PaymentDialog, SettingsDialog, StartingCashDialog,
                       TabChargeDialog)
 from .pdf import invoice_pdf
+from .savestate import PENDING, SAVED, SAVING, SaveState
 from .scaling import hair, px
 from .settings import Settings
 from .ui import Fonts, Tree, apply_styles, combo, entry, label, make_fonts, style_titlebar
@@ -29,7 +33,9 @@ PAGE_HINTS = {
     "People": "Customers, regulars and suppliers.",
     "Reports": "Pick dates, see the numbers, save them as CSV. Sales on a tab count on the day they're added.",
 }
-TOMES_TYPES = [("TekTribe Tomes", "*" + TOMES_EXT), ("All files", "*.*")]
+OPEN_TYPES = [("TekTribe Ledger files", "*" + LEDGER_EXT), ("All files", "*.*")]
+SAVE_TYPES = [("TekTribe Ledger file", "*" + LEDGER_EXT), ("All files", "*.*")]
+SAVED_FLASH_MS = 1500
 
 
 class App:
@@ -43,6 +49,9 @@ class App:
         self.selected_tab: int | None = None
         self.last_dialog = None
         self.report = None
+        self.save_state = SaveState()
+        self._settle_job = None
+        root.bind("<Destroy>", self._on_destroy, add="+")
         self.filters = {"money_preset": "This month", "money_kind": "Everything", "inv_show": "Everything",
                         "bill_show": "Everything", "report": "Money in", "report_preset": "This month",
                         "tabs_open_only": True, "tabs_search": ""}
@@ -52,7 +61,7 @@ class App:
         self._set_icon()
         self.apply_scale()
         self.build()
-        path = books_path or (self.settings.default_tomes if os.path.isfile(self.settings.default_tomes) else None)
+        path = books_path or (self.settings.default_ledger if os.path.isfile(self.settings.default_ledger) else None)
         if path:
             self.open_books(path)
         root.protocol("WM_DELETE_WINDOW", self.quit)
@@ -100,7 +109,7 @@ class App:
         name = tk.Frame(brand, bg=T.VOID_PANEL)
         name.pack(side="left")
         tk.Label(name, text="TekTribe", bg=T.VOID_PANEL, fg=T.TEXT_MUTED, font=f.small).pack(anchor="w")
-        tk.Label(name, text="Tomes", bg=T.VOID_PANEL, fg=T.TEXT, font=f.title).pack(anchor="w")
+        tk.Label(name, text="Ledger", bg=T.VOID_PANEL, fg=T.TEXT, font=f.title).pack(anchor="w")
         self.nav = {}
         for p in PAGES:
             b = tk.Label(side, text=p, bg=T.VOID_PANEL, fg=T.TEXT, font=f.body, anchor="w", padx=px(18), pady=px(9),
@@ -127,8 +136,13 @@ class App:
         self.pill.pack(side="right")
         self.content = tk.Frame(main, bg=T.VOID)
         self.content.pack(fill="both", expand=True, padx=px(24), pady=(px(8), 0))
-        self.statusbar = tk.Label(main, text="", bg=T.VOID, fg=T.TEXT_MUTED, font=f.small, anchor="w")
-        self.statusbar.pack(fill="x", padx=px(24), pady=(px(4), px(10)))
+        foot = tk.Frame(main, bg=T.VOID)
+        # packed before the page so a small window squeezes the page, never the status line
+        foot.pack(side="bottom", fill="x", padx=px(24), pady=(px(4), px(10)), before=self.content)
+        self.save_label = tk.Label(foot, text="", bg=T.VOID, fg=T.TEXT_MUTED, font=f.small, anchor="e")
+        self.save_label.pack(side="right", padx=(px(12), 0))
+        self.statusbar = tk.Label(foot, text="", bg=T.VOID, fg=T.TEXT_MUTED, font=f.small, anchor="w")
+        self.statusbar.pack(side="left", fill="x", expand=True)
         if not self.settings.geometry:
             area = scaling.work_area(self.root)
             w, h = min(px(1180), area[2] - px(40)), min(px(760), area[3] - px(60))
@@ -138,37 +152,107 @@ class App:
         self.root.minsize(min(px(860), scaling.work_area(self.root)[2]), min(px(560), scaling.work_area(self.root)[3]))
         style_titlebar(self.root, T.PALETTE.get("dark", True))
         self.refresh()
+        self._show_save()
+
+    # File menu: (label, shortcut shown, key bindings, command); None is a separator line.
+    def file_menu_items(self):
+        return [("New Ledger\u2026", "Ctrl+N", ("<Control-n>", "<Control-N>"), self.new_books_dialog),
+                ("Open Ledger\u2026", "Ctrl+O", ("<Control-o>", "<Control-O>"), self.open_books_dialog),
+                "recent",
+                None,
+                ("Save", "Ctrl+S", ("<Control-s>",), self.save_shortcut),
+                ("Back Up Now", "", (), self.backup_now),
+                ("Save a Copy As\u2026", "Ctrl+Shift+S", ("<Control-S>",), self.backup_dialog),
+                None,
+                ("Export Everything to CSV\u2026", "", (), self.export_dialog),
+                ("Import People from CSV\u2026", "", (), lambda: self.import_dialog("contacts")),
+                ("Import Money In & Out from CSV\u2026", "", (), lambda: self.import_dialog("money")),
+                None,
+                ("Settings\u2026", "", (), self.open_settings),
+                None,
+                ("Exit", "Alt+F4", (), self.quit)]
 
     def _menu(self):
         f = self.fonts
         m = tk.Menu(self.root, font=f.body, tearoff=False)
         fm = tk.Menu(m, tearoff=False, font=f.body)
-        fm.add_command(label="Start new tomes...", command=self.new_books_dialog)
-        fm.add_command(label="Open tomes...", command=self.open_books_dialog)
-        self.recent_menu = tk.Menu(fm, tearoff=False, font=f.body)
-        fm.add_cascade(label="Open recent", menu=self.recent_menu)
-        fm.add_separator()
-        fm.add_command(label="Save a backup copy...", command=self.backup_dialog)
-        fm.add_command(label="Export everything to CSV...", command=self.export_dialog)
-        fm.add_command(label="Import people from CSV...", command=lambda: self.import_dialog("contacts"))
-        fm.add_command(label="Import money in & out from CSV...", command=lambda: self.import_dialog("money"))
-        fm.add_separator()
-        fm.add_command(label="Settings", command=self.open_settings)
-        fm.add_command(label="Exit", command=self.quit)
-        m.add_cascade(label="File", menu=fm)
+        for item in self.file_menu_items():
+            if item is None:
+                fm.add_separator()
+            elif item == "recent":
+                self.recent_menu = tk.Menu(fm, tearoff=False, font=f.body)
+                fm.add_cascade(label="Recent Ledgers", menu=self.recent_menu)
+            else:
+                text, accel, keys, cmd = item
+                fm.add_command(label=text, accelerator=accel, command=cmd)
+                for k in keys:                 # only the main window: an open form keeps its own keys
+                    self.root.bind(k, lambda e, cmd=cmd: (cmd(), "break")[1])
+        m.add_cascade(label="File", menu=fm, underline=0)
         hm = tk.Menu(m, tearoff=False, font=f.body)
-        hm.add_command(label="Check for updates", command=self.check_updates)
-        hm.add_command(label="About", command=lambda: AboutDialog(self))
-        m.add_cascade(label="Help", menu=hm)
+        hm.add_command(label="Check for Updates", command=self.check_updates)
+        hm.add_command(label="About TekTribe Ledger", command=lambda: AboutDialog(self))
+        m.add_cascade(label="Help", menu=hm, underline=0)
         self.root.config(menu=m)
+        self.file_menu = fm
         self._fill_recent()
 
     def _fill_recent(self):
         self.recent_menu.delete(0, "end")
-        for p in self.settings.recent_tomes:
-            self.recent_menu.add_command(label=p, command=lambda p=p: self.open_books(p))
-        if not self.settings.recent_tomes:
+        for n, p in enumerate(self.settings.recent_ledgers, start=1):
+            self.recent_menu.add_command(label=f"{n}  {p}", underline=0 if n < 10 else -1,
+                                         command=lambda p=p: self.open_books(p))
+        if not self.settings.recent_ledgers:
             self.recent_menu.add_command(label="(none yet)", state="disabled")
+
+    # ------------------------------------------------------------------ the Saved indicator
+    def _on_write(self, event: str):
+        self.save_state.write_event(event)
+        self._show_save()
+        if event == "begin":
+            try:
+                self.save_label.update_idletasks()      # paint "Saving..." before the write runs
+            except tk.TclError:
+                pass
+        elif event == "commit":
+            if self._settle_job:
+                self.root.after_cancel(self._settle_job)
+            self._settle_job = self.root.after(SAVED_FLASH_MS, self._settle)
+
+    def _on_destroy(self, event):
+        if event.widget is self.root and self._settle_job:
+            try:
+                self.root.after_cancel(self._settle_job)
+            except tk.TclError:
+                pass
+            self._settle_job = None
+
+    def _settle(self):
+        self._settle_job = None
+        self.save_state.settle()
+        self._show_save()
+
+    def form_changed(self, form, dirty: bool):
+        self.save_state.form_changed(form, dirty)
+        self._show_save()
+
+    def _show_save(self):
+        lbl = getattr(self, "save_label", None)
+        if lbl is None:
+            return
+        s = self.save_state.state
+        color = {SAVED: T.TEAL, PENDING: T.AMBER, SAVING: T.TEXT_MUTED}.get(s, T.TEXT_MUTED)
+        try:
+            lbl.config(text=self.save_state.text(), fg=color)
+        except tk.TclError:
+            pass
+
+    def save_shortcut(self):
+        """Ctrl+S: there is nothing to save by hand, so say so plainly (and honestly)."""
+        if not self.books:
+            return self.status("No ledger open.")
+        if self.save_state.state == PENDING:
+            return self.status("A form is still open: press Save in it to put that entry in the ledger.")
+        self.status("Everything is saved. Each entry goes into the ledger file the moment you confirm it.")
 
     def status(self, text: str):
         self.statusbar.config(text=text)
@@ -181,69 +265,103 @@ class App:
     def confirm(self, title, text) -> bool:
         return True if not self.interactive else messagebox.askyesno(title, text, parent=self.root)
 
-    # ------------------------------------------------------------------ tomes files
+    # ------------------------------------------------------------------ ledger files
     def open_books(self, path: str) -> bool:
         try:
             b = Books.open(path)
         except BooksError as exc:
-            self.tell("Couldn't open the tomes", str(exc), error=True)
+            self.tell("Couldn't open the ledger", str(exc), error=True)
             return False
         self._switch_to(b)
         return True
 
+    @staticmethod
+    def ledger_name(path: str) -> str:
+        """New ledgers always end in .tekledger (added if the name you typed doesn't have it)."""
+        return path if is_ledger_path(path) else path + LEDGER_EXT
+
     def new_books(self, path: str) -> bool:
-        if not path.lower().endswith(TOMES_EXT):
-            path += TOMES_EXT
+        path = self.ledger_name(path)
         try:
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
             b = Books.create(path)
         except (BooksError, OSError) as exc:
-            self.tell("Couldn't start new tomes", str(exc), error=True)
+            self.tell("Couldn't make a new ledger", str(exc), error=True)
             return False
         self._switch_to(b)
         return True
 
     def _switch_to(self, b: Books):
         if self.books:
+            self.books.on_write = None
             self.books.close()
         self.books = b
-        self.settings.remember_tomes(b.path)
-        if not self.settings.default_tomes or not os.path.isfile(self.settings.default_tomes):
-            self.settings.default_tomes = b.path
+        b.on_write = self._on_write
+        self.save_state.ledger_opened()
+        self.settings.remember_ledger(b.path)
+        if not self.settings.default_ledger or not os.path.isfile(self.settings.default_ledger):
+            self.settings.default_ledger = b.path
         self.save_settings()
         self._fill_recent()
         self.root.title(f"{APP_NAME} · {os.path.basename(b.path)}")
         self.show("Home")
+        self._show_save()
 
     def new_books_dialog(self):
-        folder = config.default_tomes_folder()
-        p = filedialog.asksaveasfilename(parent=self.root, title="Start new tomes", initialdir=folder,
-                                         initialfile="My shop" + TOMES_EXT, defaultextension=TOMES_EXT,
-                                         filetypes=TOMES_TYPES, confirmoverwrite=True)
+        folder = config.default_ledger_folder()
+        p = filedialog.asksaveasfilename(parent=self.root, title="New ledger", initialdir=folder,
+                                         initialfile="My shop" + LEDGER_EXT, defaultextension=LEDGER_EXT,
+                                         filetypes=SAVE_TYPES, confirmoverwrite=True)
         if p:
-            if os.path.exists(p):
-                self.tell("That file already exists", "Pick a new name, or use Open tomes to open it.", True)
+            if os.path.exists(self.ledger_name(p)):
+                self.tell("That file already exists", "Pick a new name, or use Open Ledger to open it.", True)
                 return
             self.new_books(p)
 
     def open_books_dialog(self):
-        p = filedialog.askopenfilename(parent=self.root, title="Open tomes", filetypes=TOMES_TYPES,
-                                       initialdir=config.default_tomes_folder())
+        p = filedialog.askopenfilename(parent=self.root, title="Open ledger", filetypes=OPEN_TYPES,
+                                       initialdir=config.default_ledger_folder())
         if p:
             self.open_books(p)
+
+    def backup_folder(self) -> str:
+        return os.path.join(os.path.dirname(os.path.abspath(self.books.path)), "Backups")
+
+    def backup_now(self, when: dt.datetime | None = None) -> str | None:
+        """One click: a full, openable copy in a Backups folder beside the ledger, named with the date and time."""
+        if not self.need_books():
+            return None
+        when = when or dt.datetime.now()
+        base = os.path.splitext(os.path.basename(self.books.path))[0]
+        folder = self.backup_folder()
+        stem = os.path.join(folder, f"{base} backup {when:%Y-%m-%d %H%M%S}")
+        dest, n = stem + LEDGER_EXT, 2
+        while os.path.exists(dest):
+            dest, n = f"{stem} ({n}){LEDGER_EXT}", n + 1
+        try:
+            os.makedirs(folder, exist_ok=True)
+            self.books.backup_to(dest)
+        except (BooksError, OSError, sqlite_errors()) as exc:
+            self.tell("Couldn't make the backup", str(exc), True)
+            return None
+        note = ("\n\nA form is still open; what's in it isn't in the copy until you save it."
+                if self.save_state.state == PENDING else "")
+        self.tell("Backup saved", f"A full copy of your ledger is saved at:\n{dest}{note}")
+        return dest
 
     def backup_dialog(self):
         if not self.need_books():
             return
         base = os.path.splitext(os.path.basename(self.books.path))[0]
-        p = filedialog.asksaveasfilename(parent=self.root, title="Save a backup copy",
-                                         initialfile=f"{base} backup {dates.today()}{TOMES_EXT}",
-                                         defaultextension=TOMES_EXT, filetypes=TOMES_TYPES)
+        p = filedialog.asksaveasfilename(parent=self.root, title="Save a copy of the ledger",
+                                         initialfile=f"{base} copy {dates.today()}{LEDGER_EXT}",
+                                         defaultextension=LEDGER_EXT, filetypes=SAVE_TYPES)
         if p:
+            p = self.ledger_name(p)                    # a copy is a ledger too, so it can be opened later
             try:
                 self.books.backup_to(p)
-                self.tell("Backup saved", f"A full copy of your tomes is saved at:\n{p}")
-            except (BooksError, OSError) as exc:
+                self.tell("Copy saved", f"A full copy of your ledger is saved at:\n{p}")
+            except (BooksError, OSError, sqlite_errors()) as exc:
                 self.tell("Couldn't save the copy", str(exc), True)
 
     def export_dialog(self):
@@ -276,7 +394,7 @@ class App:
 
     def need_books(self) -> bool:
         if not self.books:
-            self.tell("No tomes open", "Start new tomes or open a tomes file first.")
+            self.tell("No ledger open", "Make a new ledger or open one first (File menu).")
             return False
         return True
 
@@ -340,6 +458,9 @@ class App:
         self.root.after(200, poll)
 
     def quit(self):
+        if self.save_state.state == PENDING and not self.confirm(
+                "A form isn't saved", "A form you've typed into is still open and isn't saved. Close anyway?"):
+            return
         try:
             if self.root.state() == "normal":
                 self.settings.geometry = ""     # sized fresh to the screen each start
@@ -369,9 +490,9 @@ class App:
             self.hint.config(text=PAGE_HINTS[self.page])
             getattr(self, "page_" + self.page.lower().replace(" & ", "_").replace(" ", "_"))(self.content)
         else:
-            self.pill.show("No tomes open", False)
+            self.pill.show("No ledger open", False)
             self.title.config(text="Welcome")
-            self.hint.config(text="Free tomes for your shop. Everything stays on this PC.")
+            self.hint.config(text="A free ledger for your shop. Everything stays on this PC.")
             self.page_welcome(self.content)
 
     def toolbar(self, parent, buttons, right=()):
@@ -398,16 +519,16 @@ class App:
         f = self.fonts
         box = tk.Frame(parent, bg=T.VOID_PANEL, highlightthickness=hair(), highlightbackground=T.VOID_LINE)
         box.pack(fill="x", pady=px(10))
-        label(box, "Your tomes live in one file on this PC. You own it: copy it, back it up, open it anywhere. "
-              "No account, no subscription, nothing locked.", f.body, wraplength=px(640)).pack(
+        label(box, "Your ledger lives in one file on this PC. You own it: copy it, back it up, open it anywhere. "
+              "Every entry is saved the moment you confirm it. No account, no subscription, nothing locked.", f.body, wraplength=px(640)).pack(
             fill="x", padx=px(18), pady=(px(16), px(10)))
         row = tk.Frame(box, bg=T.VOID_PANEL)
         row.pack(fill="x", padx=px(18), pady=(0, px(16)))
-        FlatButton(row, "Start new tomes", self.new_books_dialog, "primary", f.bold).pack(side="left")
-        FlatButton(row, "Open a tomes file...", self.open_books_dialog, "secondary", f.body).pack(side="left", padx=px(8))
-        if self.settings.recent_tomes:
-            label(parent, "RECENT TOMES", f.head, muted=True).pack(fill="x", pady=(px(14), px(4)))
-            for p in self.settings.recent_tomes:
+        FlatButton(row, "New Ledger", self.new_books_dialog, "primary", f.bold).pack(side="left")
+        FlatButton(row, "Open Ledger\u2026", self.open_books_dialog, "secondary", f.body).pack(side="left", padx=px(8))
+        if self.settings.recent_ledgers:
+            label(parent, "RECENT LEDGERS", f.head, muted=True).pack(fill="x", pady=(px(14), px(4)))
+            for p in self.settings.recent_ledgers:
                 FlatButton(parent, p, lambda p=p: self.open_books(p), "bare", f.body, anchor="w").pack(fill="x")
 
     # Home -------------------------------------------------------------
@@ -765,7 +886,7 @@ class App:
             return None
         inv = self.books.invoice(invoice_id)
         if path is None:
-            folder = os.path.join(config.default_tomes_folder(), "Invoices")
+            folder = os.path.join(config.default_ledger_folder(), "Invoices")
             os.makedirs(folder, exist_ok=True)
             safe = "".join(ch for ch in inv.contact_name if ch.isalnum() or ch in " -_").strip()
             path = filedialog.asksaveasfilename(parent=self.root, title="Save invoice as PDF", initialdir=folder,
@@ -946,10 +1067,15 @@ def main(argv=None):
     scaling.make_dpi_aware()
     root = tk.Tk()
     root.withdraw()
-    books = next((a for a in argv if a.lower().endswith(TOMES_EXT)), None)
+    books = next((a for a in argv if is_ledger_path(a)), None)
     app = App(root, books_path=books)
     root.deiconify()
     if app.settings.check_updates_on_start:
         root.after(1500, lambda: app.check_updates(quiet=True))
     root.mainloop()
     return 0
+
+
+def sqlite_errors():
+    import sqlite3
+    return sqlite3.Error

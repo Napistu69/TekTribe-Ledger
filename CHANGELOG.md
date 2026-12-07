@@ -2,7 +2,23 @@
 
 All notable changes. Versions follow [semantic versioning](https://semver.org).
 
-## 0.1.0 - 2026-12-06
+## 0.2.0 - 2026-12-07
+
+New name: **TekTribe Ledger** (it was TekTribe Tomes).
+
+- New name everywhere: the window, About, Settings, the exe (`TekTribeLedger.exe`) and the GitHub link.
+- Ledger files are `.tekledger`, and that's the only kind it opens. 0.1.0 files (`.tektomes`) are not opened:
+  that name is kept for a different TekTribe file type later. (0.1.0 was only used for testing, so no data is lost.)
+- Settings now live in `%APPDATA%\TekTribe\Ledger`. The first time, 0.1.0 settings (shop details, theme...) are
+  copied over, leaving the old file exactly where it was; links to `.tektomes` files are left out.
+- File menu tidied: New Ledger (Ctrl+N), Open Ledger (Ctrl+O), Recent Ledgers, Save (Ctrl+S, tells you everything is
+  already saved), Back Up Now, Save a Copy As (Ctrl+Shift+S), then export, import, Settings and Exit.
+- Saving you can see: the bottom right corner shows "Saving…", then "Saved ✓" and "All changes saved ✓", and
+  "Not saved yet" while a form you've typed into is still open. Closing the app with such a form open asks first.
+- Back Up Now: one click writes a full, openable copy into a `Backups` folder beside your ledger, named with the date
+  and time, and tells you where it went. Every copy is checked before it's put in place.
+
+## 0.1.0 - 2026-12-06 (as TekTribe Tomes)
 
 First version.
 
