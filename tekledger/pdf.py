@@ -81,8 +81,8 @@ def invoice_pdf(inv: Invoice, customer: Contact, shop: Shop, path: str, category
     page = PAPER.get(shop.paper, LETTER)
     tmp = path + ".writing"
     doc = SimpleDocTemplate(tmp, pagesize=page, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm,
-                            bottomMargin=16 * mm, title=f"Invoice {inv.number}", author=shop.name or "TekTribe Ledger",
-                            creator="TekTribe Ledger", subject=f"Invoice {inv.number}")
+                            bottomMargin=16 * mm, title=f"Invoice {inv.number}", author=shop.name or "TekLedger",
+                            creator="TekLedger", subject=f"Invoice {inv.number}")
     width = page[0] - 36 * mm
     story = []
 

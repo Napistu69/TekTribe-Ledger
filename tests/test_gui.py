@@ -1,341 +1,469 @@
-"""GUI tests: they drive the real windows. They need a display (Windows, or `xvfb-run -a` on Linux) and skip
-themselves without one. The 4K test needs a 3000+ px wide screen:
-    xvfb-run -a -s '-screen 0 3840x2160x24' python -m unittest discover -s tests -v
-Settings go to a temp folder; every ledger file is invented sample data."""
+"""The TekLedger window, offscreen: every page, every form, Settings, About, the File menu and the update check.
+Every ledger here is invented sample data (tests/fixtures.py)."""
 import os
-import shutil
-import tempfile
-import tkinter as tk
-import unittest
+from unittest import mock
 
-os.environ["TEKTRIBE_LEDGER_CONFIG"] = os.path.join(tempfile.mkdtemp(prefix="books-gui-cfg-"), "config.json")
+import pytest
 
+pytest.importorskip("PySide6")
 
-def _display_ok():
-    try:
-        r = tk.Tk()
-        r.destroy()
-        return True
-    except tk.TclError:
-        return False
+from tekledger import URL_GITHUB, URL_OVERSEER, updates  # noqa: E402
+from tekledger.settings import Settings  # noqa: E402
+
+from conftest import pump  # noqa: E402
+
+LEDGER_PAGES = ["home", "tabs", "money", "invoices", "bills", "people", "reports"]
 
 
-HAVE_DISPLAY = _display_ok()
-
-if HAVE_DISPLAY:
-    import fixtures
-    from tekledger import config, dates, dialogs, scaling
-    from tekledger import theme as T
-    from tekledger.db import Books
-    from tekledger.gui import PAGES, App
-    from tekledger.settings import Settings
-    from tekledger.ui import row_height
+def texts(widget) -> list[str]:
+    from PySide6.QtWidgets import QAbstractButton, QLabel
+    out = []
+    for w in [widget] + widget.findChildren(QLabel) + widget.findChildren(QAbstractButton):
+        t = getattr(w, "_label", None) or (w.text() if hasattr(w, "text") else "")
+        if t:
+            out.append(t)
+    return out
 
 
-def pump(root, n=3):
-    for _ in range(n):
-        root.update()
-        root.update_idletasks()
+# ---- start-up ---------------------------------------------------------------------------------------------------
+def test_starts_on_welcome_without_a_ledger(make_window):
+    win = make_window()
+    assert win.current_page == "welcome"
+    assert win.windowTitle() == "TekLedger"
+    win.navigate("money")                       # ledger pages wait for a ledger
+    assert win.current_page == "welcome"
+    assert win.strip.ledger.text() == "No ledger open"
+    assert win.strip.save.text() == ""
 
 
-def all_widgets(w):
-    yield w
-    for c in w.winfo_children():
-        yield from all_widgets(c)
+def test_split_title_is_gold_tek_and_ember_ledger(make_window):
+    from tekledger.gui.theme import manager
+    win = make_window()
+    title = win.titlebar.title
+    assert title.parts() == ("Tek", "Ledger")
+    assert (title.first_role, title.second_role) == ("action", "danger")
+    t = manager().theme
+    assert (t.action.upper(), t.danger.upper()) == ("#D9A441", "#E5573B")     # TekTribe Ember
+    assert "#d9a441" in title.text().lower() and "#e5573b" in title.text().lower()
+    win.navigate("about")
+    about = win.pages["about"].title
+    assert about.parts() == ("Tek", "Ledger") and (about.first_role, about.second_role) == ("action", "danger")
 
 
-@unittest.skipUnless(HAVE_DISPLAY, "no display (use xvfb-run -a)")
-class GuiBase(unittest.TestCase):
-    scale = 100
+def test_default_theme_is_tektribe_ember(make_window):
+    from tekledger.gui.theme import DEFAULT_THEME, manager
+    make_window()
+    assert DEFAULT_THEME == "tektribe" and manager().theme.label.startswith("TekTribe")
 
-    def setUp(self):
-        self.dir = tempfile.mkdtemp(prefix="books-gui-")
-        b = fixtures.tmp_books(self.dir)
-        self.path = b.path
-        b.close()
-        self.root = tk.Tk()
-        s = Settings(shop_name="Corner Market", ui_scale=self.scale)
-        self.app = App(self.root, s, self.path, interactive=False)
-        pump(self.root)
 
-    def tearDown(self):
+def test_welcome_lists_recent_ledgers_and_opens_one(make_window, ledger):
+    win = make_window(recent_ledgers=[ledger])
+    page = win.pages["welcome"]
+    assert len(page.recent_buttons) == 1
+    page.recent_buttons[0].click()
+    assert win.books is not None and win.current_page == "home"
+
+
+def test_reopens_the_ledger_at_start(app, ledger, isolated_config):
+    from tekledger.gui.window import TekLedgerWindow
+    for on, expect in ((True, ledger), (False, None)):
+        win = TekLedgerWindow(Settings(default_ledger=ledger, open_default_on_start=on), interactive=False,
+                              startup_checks=False)
         try:
-            if self.app.books:
-                self.app.books.close()
-            self.root.destroy()
-        except tk.TclError:
-            pass
-        shutil.rmtree(self.dir, ignore_errors=True)
+            assert (win.books.path if win.books else None) == expect
+        finally:
+            win.close()
+            win.deleteLater()
 
 
-class Pages(GuiBase):
-    def test_every_page_renders_with_data(self):
-        for p in PAGES:
-            with self.subTest(page=p):
-                self.app.show(p)
-                pump(self.root)
-                self.assertEqual(self.app.title.cget("text"), p)
-                self.assertTrue(self.app.content.winfo_children())
-
-    def test_home_numbers(self):
-        cards = [w.cget("text") for w in all_widgets(self.app.content) if isinstance(w, tk.Label)]
-        tab_total = sum(t.owed_to_you for t in self.app.books.tabs())
-        self.assertIn(self.app.fmt(tab_total), cards)
-        self.assertIn(self.app.fmt(self.app.books.account_balance("till")), cards)
-
-    def test_tabs_page_shows_selected_ledger(self):
-        tom = self.app.books.find_contact("Old Tom")
-        self.app.selected_tab = tom
-        self.app.show("Tabs")
-        pump(self.root)
-        self.assertEqual(self.app.tabs_tree.selected(), str(tom))
-        texts = [w.cget("text") for w in all_widgets(self.app.tab_detail) if isinstance(w, tk.Label)]
-        self.assertIn("Old Tom", texts)
-        self.assertIn(self.app.fmt(935), texts)
-        # suppliers aren't on the corkboard
-        names = [self.app.tabs_tree.tv.item(i)["values"][0] for i in self.app.tabs_tree.tv.get_children()]
-        self.assertNotIn("Green Valley Farm", names)
-        self.app.v_tab_search.set("rosa")
-        pump(self.root)
-        self.assertEqual(len(self.app.tabs_tree.tv.get_children()), 1)
-
-    def test_money_filter_and_totals(self):
-        self.app.filters.update(money_from="2026-12-01", money_to="2026-12-01", money_kind="Money out")
-        self.app.show("Money in & out")
-        pump(self.root)
-        self.assertEqual(len(self.app.money_tree.tv.get_children()), 1)    # rent (bill isn't paid out yet)
-        self.assertIn("Out of the till $600.00", self.app.money_totals.cget("text"))
-
-    def test_welcome_when_no_books(self):
-        self.app.books.close()
-        self.app.books = None
-        self.app.refresh()
-        self.assertEqual(self.app.title.cget("text"), "Welcome")
+def test_the_first_ledger_opened_becomes_the_start_up_one(make_window, ledger):
+    win = make_window(ledger)
+    assert win.settings.default_ledger == ledger
+    assert Settings.load().default_ledger == ledger
 
 
-class Dialogs(GuiBase):
-    def test_money_in_with_new_person(self):
-        self.app.show("Money in & out")
-        d = dialogs.MoneyDialog(self.app, "in")
-        d.v_amount.set("12.345")
-        self.assertFalse(d.ok())
-        self.assertIn("2 decimal", d.error.cget("text"))
-        d.v_amount.set("12.34")
-        d.v_who.set("New Neighbour")
-        d.v_note.set("jam")
-        self.assertTrue(d.ok())
-        r = [r for r in self.app.books.money_rows() if r.note == "jam"][0]
-        self.assertEqual((r.amount, r.contact_name, r.what), (1234, "New Neighbour", "Sales"))
-
-    def test_add_to_tab_then_pay(self):
-        d = dialogs.TabChargeDialog(self.app)
-        d.v_who.set("Fresh Face")
-        d.v_what.set("Apples")
-        d.v_amount.set("3.50")
-        self.assertTrue(d.ok())
-        cid = self.app.books.find_contact("Fresh Face")
-        self.assertEqual(self.app.page, "Home")
-        self.app.selected_tab = cid
-        self.app.show("Tabs")
-        self.app.pay_selected_tab()
-        p = self.app.last_dialog
-        self.assertEqual(p.v_amount.get(), "3.50")
-        p.v_amount.set("2")
-        self.assertTrue(p.ok())
-        self.assertEqual(self.app.books.account_balance("owed_to_you", contact_id=cid), 150)
-
-    def test_invoice_dialog_live_totals_save_and_pdf(self):
-        d = dialogs.InvoiceDialog(self.app)
-        d.v_who.set("Lin's Bakery")
-        d.v_tax.set("10")
-        r = d.lines[0]
-        r["desc"].set("Honey")
-        r["qty"].set("1.5")
-        r["price"].set("12.99")
-        d.add_line()["desc"].set("Eggs")
-        d.lines[1]["price"].set("4.00")
-        pump(self.root)
-        self.assertIn("Total $25.84", d.totals.cget("text"))          # 19.49 + 4.00, plus 2.35 tax
-        pdf = os.path.join(self.dir, "out.pdf")
-        d.save_and_pdf(pdf)
-        self.assertEqual(d.pdf_path, pdf)
-        with open(pdf, "rb") as fh:
-            self.assertEqual(fh.read(5), b"%PDF-")
-        inv = self.app.books.invoice(d.saved_id)
-        self.assertEqual((inv.subtotal, inv.tax, inv.total), (2349, 235, 2584))
-        self.assertEqual(inv.contact_name, "Lin's Bakery")
-
-    def test_invoice_dialog_keeps_window_open_on_mistake(self):
-        d = dialogs.InvoiceDialog(self.app)
-        d.v_who.set("Someone")
-        d.lines[0]["desc"].set("Thing")
-        d.lines[0]["price"].set("abc")
-        self.assertFalse(d.ok())
-        self.assertIn("Line 1", d.error.cget("text"))
-        self.assertTrue(d.win.winfo_exists())
-        d.cancel()
-
-    def test_edit_invoice_and_mark_paid_from_page(self):
-        self.app.show("Invoices")
-        inv = [i for i in self.app.books.invoices() if i.balance > 0][0]
-        self.app.inv_tree.select(inv.id)
-        self.app.mark_invoice_paid()
-        self.assertEqual(self.app.books.invoice(inv.id).status, "paid")
-        self.app.inv_tree.select(inv.id)
-        self.app.mark_invoice_unpaid()
-        self.assertEqual(self.app.books.invoice(inv.id).paid, 0)
-
-    def test_bill_and_contact_dialogs(self):
-        d = dialogs.BillDialog(self.app)
-        d.v_who.set("Water Co")
-        d.v_amount.set("45.00")
-        d.v_what.set("Water")
-        self.assertTrue(d.ok())
-        b = [b for b in self.app.books.bills() if b.contact_name == "Water Co"][0]
-        self.assertEqual(b.amount, 4500)
-        c = dialogs.ContactDialog(self.app, self.app.books.contact(b.contact_id))
-        c.v_phone.set("555-0000")
-        self.assertTrue(c.ok())
-        self.assertEqual(self.app.books.contact(b.contact_id).phone, "555-0000")
-
-    def test_import_dialog(self):
-        p = os.path.join(self.dir, "people.csv")
-        with open(p, "w", encoding="utf-8") as fh:
-            fh.write("Display Name,Phone\nImported One,1\nImported Two,2\n")
-        d = dialogs.ImportDialog(self.app, "contacts", p)
-        self.assertEqual(d.mapping()["name"], 0)
-        self.assertTrue(d.ok())
-        self.assertIsNotNone(self.app.books.find_contact("Imported Two"))
-
-    def test_starting_cash_and_categories(self):
-        d = dialogs.StartingCashDialog(self.app)
-        d.v_amount.set("2000")
-        self.assertTrue(d.ok())
-        self.assertEqual(self.app.books.starting_cash()[1], 200000)
-        c = dialogs.CategoriesDialog(self.app)
-        c.v_name.set("Honey")
-        c.add("in")
-        self.assertIn("Honey", [r["name"] for r in self.app.books.categories("in")])
-        c.cancel()
-
-    def test_settings_save_rebuilds_and_persists(self):
-        d = dialogs.SettingsDialog(self.app)
-        d.v["shop_name"].set("Market Co-op")
-        d.v["currency"].set("€")
-        d.v_theme.set(T.PRESETS["light"]["label"])
-        self.assertTrue(d.ok())
-        pump(self.root)
-        self.assertEqual(Settings.load().shop_name, "Market Co-op")
-        self.assertFalse(Settings.load().check_updates_on_start)        # stays off unless switched on
-        self.assertEqual(T.PALETTE["dark"], False)
-        self.assertTrue(self.app.fmt(100).startswith("€"))
-        self.assertTrue(os.path.dirname(config.config_path()))
-
-    def test_about_shows_links(self):
-        d = dialogs.AboutDialog(self.app)
-        texts = [w.cget("text") for w in all_widgets(d.win) if isinstance(w, tk.Label)]
-        self.assertIn("overseer.ae", texts)
-        self.assertTrue(any("github" in t.lower() for t in texts))
-        s = dialogs.SettingsDialog(self.app)
-        texts = [w.cget("text") for w in all_widgets(s.win) if isinstance(w, tk.Label)]
-        self.assertIn("overseer.ae", texts)
-        self.assertTrue(any("GitHub" in t for t in texts))
-
-    def test_export_backup_and_tab_csv(self):
-        files = self.app.export_everything(self.dir)
-        self.assertEqual(len(files), 9)
-        self.app.selected_tab = self.app.books.find_contact("Old Tom")
-        p = self.app.save_tab_csv(os.path.join(self.dir, "tom.csv"))
-        with open(p, encoding="utf-8-sig") as fh:
-            self.assertIn("9.35", fh.read())
-        self.app.show("Reports")
-        self.assertTrue(os.path.isfile(self.app.save_report_csv(os.path.join(self.dir, "r.csv"))))
-
-    def test_switching_books_files(self):
-        other = os.path.join(self.dir, "second.tekledger")
-        self.assertTrue(self.app.new_books(other[:-len(".tekledger")]))
-        self.assertEqual(self.app.books.path, other)
-        self.assertEqual(self.app.books.counts()["contacts"], 0)
-        self.assertTrue(self.app.open_books(self.path))
-        self.assertGreater(self.app.books.counts()["contacts"], 0)
-        self.assertEqual(self.app.settings.recent_ledgers[:2], [os.path.abspath(self.path), os.path.abspath(other)])
-        bad = os.path.join(self.dir, "x.tekledger")
-        with open(bad, "w") as fh:
-            fh.write("not books")
-        self.assertFalse(self.app.open_books(bad))
-        self.assertEqual(self.app.books.path, self.path)                # still on the good file
+# ---- pages -------------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("key", LEDGER_PAGES)
+def test_every_page_renders_with_data(make_window, ledger, key):
+    win = make_window(ledger)
+    win.navigate(key)
+    pump(0.05)
+    page = win.page
+    assert win.current_page == key and page.isVisible()
+    assert page.title.text()
+    assert page.filebar.isVisible()
 
 
-class Scaling(GuiBase):
-    scale = 200
-
-    def test_explicit_200_percent_scales_fonts_and_rows(self):
-        self.assertAlmostEqual(scaling.factor(), 2.0)
-        self.assertEqual(scaling.px(10), 20)
-        expected = 96 * 2 / 72
-        got = float(self.root.tk.call("tk", "scaling"))
-        # Tk on some Windows runners reports a slightly off scaling (e.g. 2.67588
-        # vs 2.66667). Stay within 1%; that is still a real 200% scale.
-        self.assertAlmostEqual(got, expected, delta=expected * 0.01)
-        f = self.app.fonts
-        self.assertGreaterEqual(f.body.metrics("linespace"), 26)        # 10 pt at 192 dpi is about 27 px
-        self.assertGreater(row_height(f), f.body.metrics("linespace"))
-
-    def test_nothing_is_clipped(self):
-        pump(self.root)
-        # Like the 4K tests: a short or narrow display squeezes a 200% window, so
-        # a clipped label there is the screen, not the layout.
-        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        if sw < 1280 or sh < 800:
-            self.skipTest(f"needs at least a 1280x800 display to check 200% layout (got {sw}x{sh})")
-        expected = 96 * 2 / 72
-        got = float(self.root.tk.call("tk", "scaling"))
-        # 1 px slack is the normal check. Fractional Tk scaling on some runners
-        # is a couple of pixels off; keep the tight check when scaling is clean.
-        slack = 4 if abs(got - expected) > 0.005 else 1
-        for p in PAGES:
-            self.app.show(p)
-            pump(self.root)
-            for w in all_widgets(self.root):
-                if isinstance(w, tk.Label) and w.cget("text") and w.winfo_ismapped():
-                    with self.subTest(page=p, text=w.cget("text")[:30]):
-                        self.assertGreaterEqual(w.winfo_height() + slack, w.winfo_reqheight())
+def test_home_numbers(make_window, ledger):
+    win = make_window(ledger)
+    shown = texts(win.pages["home"])
+    assert win.fmt(sum(t.owed_to_you for t in win.books.tabs())) in shown
+    assert win.fmt(win.books.account_balance("till")) in shown
+    biggest = max(win.books.tabs(), key=lambda t: t.owed_to_you)
+    assert win.pages["home"].top_tabs.ids()[0] == biggest.contact_id
 
 
-@unittest.skipUnless(HAVE_DISPLAY, "no display (use xvfb-run -a)")
-class FourK(GuiBase):
-    scale = 0      # Auto, like a fresh install
-
-    def setUp(self):
-        r = tk.Tk()
-        wide = r.winfo_screenwidth()
-        r.destroy()
-        if wide < 3000:
-            self.skipTest("needs a 3000+ px wide screen (run: xvfb-run -a -s '-screen 0 3840x2160x24' ...)")
-        super().setUp()
-
-    def test_auto_scale_on_4k_is_crisp_not_tiny(self):
-        self.assertGreaterEqual(scaling.factor(), 1.5)
-        self.assertGreaterEqual(self.root.winfo_width(), 1700)          # real pixels, not a stretched bitmap
-        f = self.app.fonts
-        self.assertGreaterEqual(f.body.metrics("linespace"), 19)
-        from tkinter import ttk
-        self.assertEqual(int(ttk.Style(self.root).lookup("Treeview", "rowheight")), row_height(f))
-        for p in PAGES:
-            self.app.show(p)
-            pump(self.root)
-            self.assertLessEqual(self.root.winfo_reqwidth(), self.root.winfo_screenwidth())
-
-    def test_4k_screenshot_has_real_detail(self):
-        from PIL import ImageGrab
-        self.app.show("Tabs")
-        pump(self.root, 5)
-        x, y, w, h = (self.root.winfo_rootx(), self.root.winfo_rooty(), self.root.winfo_width(),
-                      self.root.winfo_height())
-        img = ImageGrab.grab(bbox=(x, y, x + w, y + h), xdisplay=os.environ.get("DISPLAY"))
-        self.assertGreaterEqual(img.width, 1700)
-        self.assertGreater(len(set(img.convert("L").resize((400, 250)).getdata())), 40)
+def test_tabs_page_shows_the_selected_tab_and_finds(make_window, ledger):
+    win = make_window(ledger)
+    tom = win.books.find_contact("Old Tom")
+    win.selected_tab = tom
+    win.navigate("tabs")
+    page = win.page
+    assert page.list.current_id() == tom
+    assert page.d_name.text() == "Old Tom" and page.d_balance.text() == win.fmt(935)
+    assert win.books.find_contact("Green Valley Farm") not in page.list.ids()     # suppliers aren't tabs
+    page.search.setText("rosa")
+    assert page.list.ids() == [win.books.find_contact("Rosa Méndez")]
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_home_tab_opens_on_the_tabs_page(make_window, ledger):
+    win = make_window(ledger)
+    cid = win.pages["home"].top_tabs.ids()[0]
+    win.pages["home"].top_tabs.activated.emit(cid)
+    assert win.current_page == "tabs" and win.page.list.current_id() == cid
+
+
+def test_money_filter_and_totals(make_window, ledger):
+    win = make_window(ledger)
+    win.filters.update(money_from="2026-12-01", money_to="2026-12-01", money_kind="Money out")
+    win.navigate("money")
+    assert len(win.page.table.ids()) == 1                                  # the rent (the farm bill isn't paid)
+    assert "Out of the till $600.00" in win.page.totals.text()
+
+
+def test_money_date_filter_from_the_page(make_window, ledger):
+    win = make_window(ledger)
+    win.navigate("money")
+    d = win.page.dates
+    d.e_from.setText("2026-12-02")
+    d.e_to.setText("2026-12-03")
+    d.show_btn.click()
+    assert {r.date for r in win.money_rows.values()} <= {"2026-12-02", "2026-12-03"}
+    assert win.money_rows
+
+
+def test_reports_switch_and_save_csv(make_window, ledger, tmp_path):
+    from tekledger import reports
+    win = make_window(ledger)
+    win.navigate("reports")
+    for name in reports.REPORTS:
+        win.page.which.setCurrentText(name)
+        pump(0.02)
+        assert win.report is not None and win.page.table.isVisible(), name
+    p = win.save_report_csv(str(tmp_path / "r.csv"))
+    assert os.path.getsize(p) > 0
+
+
+def test_people_page_lists_everyone(make_window, ledger):
+    win = make_window(ledger)
+    win.navigate("people")
+    assert len(win.page.table.ids()) == 6
+
+
+# ---- forms -----------------------------------------------------------------------------------------------------
+def test_money_in_with_a_new_person(make_window, ledger):
+    from tekledger.gui.forms import MoneyForm
+    win = make_window(ledger)
+    f = MoneyForm(win, "in")
+    assert win.forms == [f] and f.isVisible()
+    f.e_amount.setText("12.345")
+    assert not f.ok() and "2 decimal" in f.error.text()
+    f.e_amount.setText("12.34")
+    f.c_who.setCurrentText("New Neighbour")
+    f.e_note.setText("jam")
+    assert f.ok() and win.forms == []
+    r = [r for r in win.books.money_rows() if r.note == "jam"][0]
+    assert (r.amount, r.contact_name, r.what) == (1234, "New Neighbour", "Sales")
+
+
+def test_change_and_delete_money(make_window, ledger):
+    win = make_window(ledger)
+    win.filters.update(money_from="0001-01-01", money_to="9999-12-31")
+    win.navigate("money")
+    rid = next(r.tx_id for r in win.money_rows.values() if r.note == "Community jar")
+    win.page.table.select(rid)
+    assert win.sel["money"] == rid
+    f = win.edit_money()
+    f.e_amount.setText("30")
+    assert f.ok()
+    assert next(r for r in win.books.money_rows() if r.note == "Community jar").amount == 3000
+    win.page.table.select(rid)
+    win.delete_money()
+    assert all(r.note != "Community jar" for r in win.books.money_rows())
+
+
+def test_add_to_tab_then_pay(make_window, ledger):
+    from tekledger.gui.forms import TabChargeForm
+    win = make_window(ledger)
+    f = TabChargeForm(win)
+    f.c_who.setCurrentText("Fresh Face")
+    f.e_what.setText("Apples")
+    f.e_amount.setText("3.50")
+    assert f.ok()
+    cid = win.books.find_contact("Fresh Face")
+    win.selected_tab = cid
+    win.navigate("tabs")
+    p = win.pay_selected_tab()
+    assert p.e_amount.text() == "3.50"
+    p.e_amount.setText("2")
+    assert p.ok()
+    assert win.books.account_balance("owed_to_you", contact_id=cid) == 150
+
+
+def test_tab_csv(make_window, ledger, tmp_path):
+    win = make_window(ledger)
+    win.selected_tab = win.books.find_contact("Old Tom")
+    with open(win.save_tab_csv(str(tmp_path / "tom.csv")), encoding="utf-8-sig") as fh:
+        assert "9.35" in fh.read()
+
+
+def test_invoice_live_totals_save_and_pdf(make_window, ledger, tmp_path):
+    from tekledger.gui.forms import InvoiceForm
+    win = make_window(ledger)
+    f = InvoiceForm(win)
+    f.c_who.setCurrentText("Lin's Bakery")
+    f.e_tax.setText("10")
+    f.lines[0].desc.setText("Honey")
+    f.lines[0].qty.setText("1.5")
+    f.lines[0].price.setText("12.99")
+    f.add_line().desc.setText("Eggs")
+    f.lines[1].price.setText("4.00")
+    assert "Total $25.84" in f.totals.text()                              # 19.49 + 4.00, plus 2.35 tax
+    pdf = str(tmp_path / "out.pdf")
+    f.save_and_pdf(pdf)
+    assert f.pdf_path == pdf
+    with open(pdf, "rb") as fh:
+        assert fh.read(5) == b"%PDF-"
+    inv = win.books.invoice(f.saved_id)
+    assert (inv.subtotal, inv.tax, inv.total, inv.contact_name) == (2349, 235, 2584, "Lin's Bakery")
+
+
+def test_invoice_no_fee_note_button(make_window, ledger):
+    from tekledger.gui.forms import InvoiceForm
+    from tekledger.settings import SUGGESTED_PAYMENT_NOTE
+    win = make_window(ledger)
+    f = InvoiceForm(win)
+    f.fee_btn.click()
+    assert f.e_note.text() == SUGGESTED_PAYMENT_NOTE
+    f.cancel()
+
+
+def test_invoice_form_stays_open_on_a_mistake(make_window, ledger):
+    from tekledger.gui.forms import InvoiceForm
+    win = make_window(ledger)
+    f = InvoiceForm(win)
+    f.c_who.setCurrentText("Someone")
+    f.lines[0].desc.setText("Thing")
+    f.lines[0].price.setText("abc")
+    assert not f.ok()
+    assert "Line 1" in f.error.text() and f.isVisible() and win.forms == [f]
+    f.cancel()
+
+
+def test_invoice_actions_from_the_page(make_window, ledger, tmp_path):
+    win = make_window(ledger)
+    win.navigate("invoices")
+    inv = [i for i in win.books.invoices() if i.balance > 0][0]
+    win.page.table.select(inv.id)
+    assert win.sel["invoices"] == inv.id
+    win.mark_invoice_paid()
+    assert win.books.invoice(inv.id).status == "paid"
+    win.mark_invoice_unpaid()
+    assert win.books.invoice(inv.id).paid == 0
+    p = win.pay_invoice()
+    p.e_amount.setText("10")
+    assert p.ok() and win.books.invoice(inv.id).paid == 1000
+    assert win.invoice_to_pdf(inv.id, str(tmp_path / "i.pdf"))
+    f = win.open_invoice()
+    assert f.e_number.text() == inv.number
+    f.cancel()
+    win.delete_invoice()
+    assert inv.id not in [i.id for i in win.books.invoices()]
+
+
+def test_bill_and_contact_forms(make_window, ledger):
+    from tekledger.gui.forms import BillForm, ContactForm
+    win = make_window(ledger)
+    f = BillForm(win)
+    f.c_who.setCurrentText("Water Co")
+    f.e_amount.setText("45.00")
+    f.e_what.setText("Water")
+    assert f.ok()
+    b = [b for b in win.books.bills() if b.contact_name == "Water Co"][0]
+    assert b.amount == 4500
+    win.navigate("bills")
+    win.page.table.select(b.id)
+    p = win.pay_bill()
+    assert p.ok() and win.books.bill(b.id).balance == 0
+    c = ContactForm(win, win.books.contact(b.contact_id))
+    c.e_phone.setText("555-0000")
+    assert c.ok()
+    assert win.books.contact(b.contact_id).phone == "555-0000"
+    win.navigate("people")
+    win.page.table.select(b.contact_id)
+    f = win.edit_person()
+    assert f.e_name.text() == "Water Co"
+    f.cancel()
+
+
+def test_import_form(make_window, ledger, tmp_path):
+    win = make_window(ledger)
+    p = tmp_path / "people.csv"
+    p.write_text("Display Name,Phone\nImported One,1\nImported Two,2\n", encoding="utf-8")
+    f = win.import_dialog("contacts", str(p))
+    assert f.mapping()["name"] == 0
+    assert f.ok()
+    assert win.books.find_contact("Imported Two") is not None
+
+
+def test_starting_cash_and_categories(make_window, ledger):
+    from tekledger.gui.forms import CategoriesForm, StartingCashForm
+    win = make_window(ledger)
+    f = StartingCashForm(win)
+    f.e_amount.setText("2000")
+    assert f.ok()
+    assert win.books.starting_cash()[1] == 200000
+    c = CategoriesForm(win)
+    c.e_name.setText("Honey")
+    c.add("in")
+    assert "Honey" in [r["name"] for r in win.books.categories("in")]
+    c.cancel()
+
+
+def test_escape_cancels_a_form(make_window, ledger):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from tekledger.gui.forms import MoneyForm
+    win = make_window(ledger)
+    f = MoneyForm(win, "in")
+    QTest.keyClick(f, Qt.Key_Escape)
+    assert f.done and win.forms == []
+
+
+def test_settings_wait_while_a_form_is_open(make_window, ledger):
+    from tekledger.gui.forms import MoneyForm
+    win = make_window(ledger)
+    f = MoneyForm(win, "in")
+    win.open_settings()
+    assert not win.settings_panel.isVisible() and "Close the open form" in status_text(win)
+    f.cancel()
+    win.open_settings()
+    assert win.settings_panel.isVisible()
+
+
+# ---- Settings, About, updates --------------------------------------------------------------------------------------
+def test_settings_save_at_once_and_persist(make_window, ledger):
+    win = make_window(ledger)
+    win.open_settings("shop")
+    pump(0.05)
+    page = win.settings_panel.pages["shop"].widget()
+    from PySide6.QtWidgets import QLineEdit
+    name = next(e for e in page.findChildren(QLineEdit) if e.accessibleName() == "Shop name")
+    name.setText("Market Co-op")
+    name.editingFinished.emit()
+    win.open_settings("money")
+    pump(0.05)
+    page = win.settings_panel.pages["money"].widget()
+    cur = next(e for e in page.findChildren(QLineEdit) if e.accessibleName() == "Currency symbol")
+    cur.setText("€")
+    cur.editingFinished.emit()
+    s = Settings.load()
+    assert (s.shop_name, s.currency) == ("Market Co-op", "€")
+    assert not s.check_updates_on_start                                   # stays off unless switched on
+    assert win.fmt(100).startswith("€")
+    cur.setText("")
+    cur.editingFinished.emit()
+    assert cur.error_label.isVisible() and Settings.load().currency == "€"   # a bad value is refused
+
+
+def test_every_settings_section_opens(make_window, ledger):
+    win = make_window(ledger)
+    for key in ("shop", "money", "ledger", "appearance", "updates"):
+        win.open_settings(key)
+        pump(0.03)
+        assert win.settings_panel.pages[key].isVisible(), key
+
+
+def test_ledger_settings_use_the_open_one_and_clear_recent(make_window, ledger, tmp_path):
+    win = make_window(ledger)
+    assert win.new_books(str(tmp_path / "second"))
+    win.use_open_ledger_at_start()
+    assert Settings.load().default_ledger == str(tmp_path / "second.tekledger")
+    win.clear_recent()
+    assert Settings.load().recent_ledgers == []
+
+
+def test_a_look_change_rebuilds_and_keeps_everything(make_window, ledger):
+    win = make_window(ledger)
+    win.navigate("money")
+    win.set_appearance(theme="forest", font_size=12)
+    pump(0.05)
+    assert win.current_page == "money" and win.books is not None
+    assert win.page.table.ids()
+
+
+def test_about_links_and_details(make_window, ledger):
+    win = make_window(ledger)
+    win.navigate("about")
+    about = win.pages["about"]
+    opened = []
+    with mock.patch.object(win, "open_link", side_effect=opened.append):
+        about.gh.click()
+        about.ov.click()
+    assert opened == [URL_GITHUB, URL_OVERSEER]
+    assert "Napistu69/TekTribe-Ledger" in " ".join(texts(about))
+    assert "Formerly TekTribe Ledger" in " ".join(texts(about))
+    assert ledger in about.info["ledger"].text().replace("\u200b", "")
+    win.copy_about_details()
+    from PySide6.QtGui import QGuiApplication
+    assert "TekLedger 0.3.0" in QGuiApplication.clipboard().text()
+
+
+def test_update_check_is_off_at_start(app, ledger, isolated_config):
+    from tekledger.gui.window import TekLedgerWindow
+    with mock.patch.object(updates, "check_latest") as check:
+        win = TekLedgerWindow(Settings(), interactive=False, autoload=False)
+        pump(0.05)
+        win._update_done.disconnect()
+        win.close()
+        win.deleteLater()
+    assert not check.called
+
+
+def test_update_check_on_request(make_window):
+    win = make_window()
+    res = updates.UpdateResult("newer", "TekLedger 0.4.0 is out.", "0.3.0", "0.4.0")
+    with mock.patch.object(updates, "check_latest", return_value=res) as check:
+        win.check_updates(manual=True)
+        assert win.wait_idle()
+        pump(0.05)
+    assert check.called and win.update_status == res.message
+    assert win.toast is not None
+
+
+def test_export_everything_and_switch_ledgers(make_window, ledger, tmp_path):
+    win = make_window(ledger)
+    files = win.export_everything(str(tmp_path))
+    assert len(files) == 9
+    other = str(tmp_path / "second.tekledger")
+    assert win.new_books(other[:-len(".tekledger")])
+    assert win.books.path == other and win.books.counts()["contacts"] == 0
+    assert win.open_books(ledger)
+    assert win.settings.recent_ledgers[:2] == [os.path.abspath(ledger), os.path.abspath(other)]
+    bad = tmp_path / "x.tekledger"
+    bad.write_text("not books")
+    assert not win.open_books(str(bad))
+    assert win.books.path == ledger                                     # still on the good file
+
+
+def test_file_menu_opens_from_the_bar(make_window, ledger):
+    win = make_window(ledger)
+    menu = win.popup_menu("file", win.page.filebar.file_btn)
+    pump(0.02)
+    assert menu.isVisible()
+    menu.close()
+
+
+def status_text(win) -> str:
+    """The status line as plain text (it shows paths with invisible break points so they can wrap)."""
+    return win.strip.status.text().replace("\u200b", "")

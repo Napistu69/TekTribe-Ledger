@@ -1,6 +1,6 @@
 """What the Saved indicator says, as plain logic (no Tk), so it can be tested on its own.
 
-There is no unsaved buffer in TekTribe Ledger: every confirmed entry is written to the ledger file in one
+There is no unsaved buffer in TekLedger: every confirmed entry is written to the ledger file in one
 all-or-nothing transaction the moment you press Save. The only things that can be "not saved yet" are open
 forms you've typed into but not saved. The indicator shows exactly that, and never claims "saved" while such a
 form is open.

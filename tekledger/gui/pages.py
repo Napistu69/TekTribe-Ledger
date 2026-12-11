@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import QRect, QSize, Qt
+from PySide6.QtGui import QFontMetrics
+from PySide6.QtWidgets import QHBoxLayout, QLayout, QSizePolicy, QVBoxLayout, QWidget, QWidgetItem
 
 from .. import APP_FORMER_NAME, APP_VERSION, GITHUB_REPO, dates, reports
 from ..db import STATUS_LABELS
@@ -695,6 +696,90 @@ class AboutPage(QWidget):
 
 
 # ---- status strip -----------------------------------------------------------------------------------------------
+class _StripLayout(QLayout):
+    """Lays out the status strip: [ledger name | status | saved mark] on one line when there is room, otherwise
+    one under the other. The name gets at most a quarter of the line (it may end in "…"); the saved mark always
+    shows whole; the status takes the rest and wraps. Height follows the width, so nothing ever overlaps."""
+
+    STACK_BELOW = 820
+
+    def __init__(self, parent, ledger, status, save):
+        super().__init__(parent)
+        self.parts = (ledger, status, save)
+        self._items = [QWidgetItem(w) for w in self.parts]
+
+    def addItem(self, item):
+        self._items.append(item)
+
+    def count(self):
+        return len(self._items)
+
+    def itemAt(self, i):
+        return self._items[i] if 0 <= i < len(self._items) else None
+
+    def takeAt(self, i):
+        return self._items.pop(i) if 0 <= i < len(self._items) else None
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, width):
+        return self._place(QRect(0, 0, width, 0), False)
+
+    def sizeHint(self):
+        return self.minimumSize()
+
+    def minimumSize(self):
+        m = self.contentsMargins()
+        return QSize(px(120) + m.left() + m.right(), self.heightForWidth(px(400)))
+
+    def expandingDirections(self):
+        return Qt.Orientations(Qt.Orientation(0))
+
+    def setGeometry(self, rect):
+        super().setGeometry(rect)
+        self._place(rect, True)
+
+    def stacked(self, width: int) -> bool:
+        return width < px(self.STACK_BELOW)
+
+    def _place(self, rect, apply: bool) -> int:
+        ledger, status, save = self.parts
+        m = self.contentsMargins()
+        area = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
+        gap = self.spacing()
+        shown = [w for w in self.parts if not w.isHidden()]
+        if not shown:
+            return m.top() + m.bottom()
+        if self.stacked(rect.width()):
+            y = area.y()
+            for w in shown:
+                h = w.heightForWidth(area.width()) if w.hasHeightForWidth() else w.sizeHint().height()
+                h = max(h, w.sizeHint().height() if not w.hasHeightForWidth() else h)
+                if apply:
+                    w.setGeometry(QRect(area.x(), y, area.width(), h))
+                y += h + gap
+            return y - gap - rect.y() + m.bottom()
+        x, right = area.x(), area.right() + 1
+        heights = []
+        if not ledger.isHidden():
+            lw = max(px(60), min(ledger.sizeHint().width(), area.width() // 4))
+            heights.append((ledger, QRect(x, area.y(), lw, ledger.sizeHint().height())))
+            x += lw + gap
+        if not save.isHidden():
+            sw = min(QFontMetrics(save.font()).horizontalAdvance(save.text()) + 4, area.width() * 2 // 5)
+            heights.append((save, QRect(right - sw, area.y(), sw, save.heightForWidth(sw))))
+            right -= sw + gap
+        if not status.isHidden():
+            stw = max(px(40), right - x)
+            heights.append((status, QRect(x, area.y(), stw, status.heightForWidth(stw))))
+        tall = max(r.height() for _, r in heights)
+        if apply:
+            for w, r in heights:
+                w.setGeometry(QRect(r.x(), area.y() + (tall - r.height()) // 2, r.width(), r.height()))
+        return tall + m.top() + m.bottom()
+
+
 class StatusStrip(QWidget):
     """Bottom of the window: which ledger is open, the last thing that happened, and the Saved indicator.
     The ledger's file name is the one place allowed to end in "…" (its full path is in the tooltip)."""
@@ -702,31 +787,31 @@ class StatusStrip(QWidget):
     def __init__(self, win):
         super().__init__()
         self.win = win
-        self.box = QBoxLayout(QBoxLayout.LeftToRight, self)
-        m = min(pad(24), 40)
-        self.box.setContentsMargins(m, px(6), m, px(8))
-        self.box.setSpacing(px(14))
         self.ledger = ElidedLabel("")
         self.ledger.setProperty("role", "caption")
         self.ledger.setAccessibleName("Open ledger")
-        self.ledger.setMinimumWidth(px(60))
         self.status = label("", "caption", wrap=True)
         self.status.setAccessibleName("Status")
         self.save = label("", "caption", wrap=True)
         self.save.setAccessibleName("Saved indicator")
-        self.save.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self.box.addWidget(self.ledger, 0)
-        self.box.addWidget(self.status, 1)
-        self.box.addWidget(self.save, 0)
-        self._stacked = False
+        self.box = _StripLayout(self, self.ledger, self.status, self.save)
+        m = min(pad(24), 40)
+        self.box.setContentsMargins(m, px(6), m, px(8))
+        self.box.setSpacing(px(14))
+        sp = self.sizePolicy()
+        sp.setHeightForWidth(True)
+        self.setSizePolicy(sp)
 
-    def resizeEvent(self, e):
-        stacked = self.width() < px(820)
-        if stacked != self._stacked:
-            self._stacked = stacked
-            self.box.setDirection(QBoxLayout.TopToBottom if stacked else QBoxLayout.LeftToRight)
-            self.save.setAlignment((Qt.AlignLeft if stacked else Qt.AlignRight) | Qt.AlignVCenter)
-            self.updateGeometry()
-        self.ledger.setMaximumWidth(16777215 if stacked else max(px(60), self.width() // 4))
-        self.save.setMaximumWidth(16777215 if stacked else max(px(120), self.width() * 2 // 5))
-        super().resizeEvent(e)
+    @property
+    def _stacked(self) -> bool:
+        return self.box.stacked(self.width())
+
+    def set_status(self, text: str):
+        """Shown so long paths can wrap at each folder (the plain text stays in win.status_msg)."""
+        self.status.setText(breakable(text))
+        self.box.invalidate()
+
+    def set_save(self, text: str):
+        self.save.setText(text)
+        self.save.setAlignment((Qt.AlignLeft if self._stacked else Qt.AlignRight) | Qt.AlignVCenter)
+        self.box.invalidate()

@@ -31,7 +31,7 @@ from decimal import Decimal
 
 from . import LEDGER_EXT, is_ledger_path, money
 
-APPLICATION_ID = 0x54544C47        # "TTLG": the marker in every TekTribe Ledger file; nothing else is opened
+APPLICATION_ID = 0x54544C47        # "TTLG": the marker in every TekLedger file (kept from TekTribe Ledger 0.2); nothing else is opened
 SCHEMA_VERSION = 1
 SQLITE_HEADER = b"SQLite format 3\x00"
 
@@ -272,7 +272,7 @@ def _check_file(path: str) -> None:
     except OSError as exc:
         raise BooksError(f"Couldn't open the file: {exc.strerror or exc}.") from None
     if head != SQLITE_HEADER:
-        raise BooksError("This isn't a TekTribe Ledger file. Nothing was changed.")
+        raise BooksError("This isn't a TekLedger file. Nothing was changed.")
     uri = _ro_uri(path)
     try:
         con = sqlite3.connect(uri, uri=True)
@@ -282,9 +282,9 @@ def _check_file(path: str) -> None:
         app_id = con.execute("PRAGMA application_id").fetchone()[0]
         version = con.execute("PRAGMA user_version").fetchone()[0]
         if app_id != APPLICATION_ID:
-            raise BooksError("This is a database, but not a TekTribe Ledger file. Nothing was changed.")
+            raise BooksError("This is a database, but not a TekLedger file. Nothing was changed.")
         if version > SCHEMA_VERSION:
-            raise BooksError("This ledger was made by a newer TekTribe Ledger. Please update the app to open them.")
+            raise BooksError("This ledger was made by a newer TekLedger. Please update the app to open them.")
         ok = con.execute("PRAGMA quick_check").fetchone()[0]
         if ok != "ok":
             raise BooksError("This ledger file looks damaged. Open a backup copy instead. Nothing was changed.")
@@ -322,7 +322,7 @@ class Books:
     @classmethod
     def open(cls, path: str) -> "Books":
         if not is_ledger_path(path):
-            raise BooksError(f"TekTribe Ledger only opens {LEDGER_EXT} files. Nothing was changed.")
+            raise BooksError(f"TekLedger only opens {LEDGER_EXT} files. Nothing was changed.")
         if not os.path.isfile(path):
             raise BooksError("That ledger file doesn't exist (moved or renamed?).")
         _check_file(path)

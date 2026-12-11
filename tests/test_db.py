@@ -74,7 +74,7 @@ class FileSafety(Base):
         open(empty, "wb").close()
         plain = os.path.join(self.dir, "other.sqlite")
         shutil.copy2(other_db, plain)
-        for p, words in ((other_db, "not a TekTribe Ledger"), (text, "isn't a TekTribe Ledger"), (empty, "isn't"),
+        for p, words in ((other_db, "not a TekLedger"), (text, "isn't a TekLedger"), (empty, "isn't"),
                          (plain, "only opens .tekledger")):
             before = sha(p)
             with self.subTest(p=p), self.assertRaises(BooksError) as cm:

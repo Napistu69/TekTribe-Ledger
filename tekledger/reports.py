@@ -135,7 +135,7 @@ def report_csv(report: Report, path: str) -> None:
     write_csv(path, report.columns, rows)
 
 
-EXPORT_README = """TekTribe Ledger: everything, exported {when}
+EXPORT_README = """TekLedger: everything, exported {when}
 Ledger file: {books}
 
 Plain CSV files (UTF-8). Amounts are decimal numbers with 2 places, no currency symbol.
@@ -149,7 +149,7 @@ bills.csv          bills from suppliers with paid and still owed
 tabs.csv           every tab balance (owes you / you owe)
 ledger.csv         the full double-entry ledger: every posting, debit and credit, adding to zero per entry
 
-These files are yours. TekTribe Ledger never locks or expires your data.
+These files are yours. TekLedger never locks or expires your data.
 """
 
 

@@ -19,7 +19,7 @@ from .. import (APP_NAME, APP_VERSION, LEDGER_EXT, URL_GITHUB, URL_OVERSEER, con
                 reports, updates)
 from ..db import Books, BooksError, Contact
 from ..pdf import invoice_pdf
-from ..savestate import PENDING, SAVED, SAVING, SaveState
+from ..savestate import PENDING, SAVED, SaveState
 from ..settings import Settings
 from . import settings_pages
 from .forms import NO_ONE, BillForm, ContactForm, ImportForm, InvoiceForm, MoneyForm, PaymentForm, StartingCashForm
@@ -170,7 +170,7 @@ class TekLedgerWindow(GlassShell):
         if s is None:
             return
         try:
-            s.status.setText(self.status_msg)
+            s.set_status(self.status_msg)
             if self.books:
                 s.ledger.setText(os.path.basename(self.books.path))
                 s.ledger.setToolTip(self.books.path)
@@ -212,7 +212,7 @@ class TekLedgerWindow(GlassShell):
         tone = {SAVED: "good", PENDING: "warn"}.get(state)
         colour = tone_colour(tone).name() if tone else tone_colour(None).name()
         try:
-            s.save.setText(self.save_state.text())
+            s.set_save(self.save_state.text())
             s.save.setStyleSheet(f"color: {colour}; font-weight: 600;" if tone else "")
             s.save.setVisible(bool(self.save_state.text()))
         except RuntimeError:
