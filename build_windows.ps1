@@ -76,12 +76,25 @@ foreach ($dll in @("opengl32sw.dll", "qtuiotouchplugin.dll", "Qt6Network.dll")) 
   Get-ChildItem -Path $AppDir -Recurse -Filter $dll -ErrorAction SilentlyContinue | Remove-Item -Force
 }
 
-$Exe = Join-Path $Dist "TekLedger\TekLedger.exe"
-$Diag = Join-Path $Dist "TekLedger\diagnose.json"
+$Exe = Join-Path $AppDir "TekLedger.exe"
+$Diag = Join-Path $Dist "diagnose.json"          # outside the app folder, so it never ends up in the zip
+if (Test-Path $Diag) { Remove-Item -Force $Diag }
 Start-Process -FilePath $Exe -ArgumentList @("--diagnose", "`"$Diag`"") -Wait   # windowed exe: wait for it
+if (-not (Test-Path $Diag)) { throw "TekLedger.exe --diagnose wrote nothing" }
+
+# The release zip: the whole TekLedger folder (LICENSE and NOTICE beside TekLedger.exe), plus its SHA-256.
+$Version = (& $Py -c "import sys; sys.path.insert(0, r'$Work'); from tekledger import APP_VERSION; print(APP_VERSION)").Trim()
+$Zip = Join-Path $Dist "TekLedger-$Version-win64.zip"
+if (Test-Path $Zip) { Remove-Item -Force $Zip }
+Compress-Archive -Path $AppDir -DestinationPath $Zip
+$zipHash = (Get-FileHash -Algorithm SHA256 $Zip).Hash.ToLower()
+"$zipHash  TekLedger-$Version-win64.zip" | Out-File -Encoding ascii -NoNewline "$Zip.sha256"
+
 $hash = (Get-FileHash -Algorithm SHA256 $Exe).Hash
 $size = "{0:N1} MB" -f ((Get-Item $Exe).Length / 1MB)
 Write-Host ""
 Write-Host "Built: $Exe ($size)" -ForegroundColor Cyan
 Write-Host "SHA-256: $hash"
-if (Test-Path $Diag) { Get-Content $Diag }
+Write-Host "Zip:   $Zip" -ForegroundColor Cyan
+Write-Host "SHA-256: $zipHash"
+Get-Content $Diag
