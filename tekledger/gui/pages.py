@@ -706,7 +706,10 @@ class _StripLayout(QLayout):
     def __init__(self, parent, ledger, status, save):
         super().__init__(parent)
         self.parts = (ledger, status, save)
-        self._items = [QWidgetItem(w) for w in self.parts]
+        self._items = []
+        for w in self.parts:
+            self.addChildWidget(w)           # makes the widget a child of the strip (without this it is a loose window)
+            self._items.append(QWidgetItem(w))
 
     def addItem(self, item):
         self._items.append(item)

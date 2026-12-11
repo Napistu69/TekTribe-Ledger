@@ -69,7 +69,8 @@ if ($code -ne 0) { throw "PyInstaller failed" }
 
 $AppDir = Join-Path $Dist "TekLedger"
 # LICENSE and NOTICE go right next to TekLedger.exe (the README promises it), not only inside _internal
-foreach ($f in @("LICENSE", "NOTICE")) { Copy-Item -Force (Join-Path $Work $f) $AppDir }
+Copy-Item -Force (Join-Path $Work "LICENSE") $AppDir
+Copy-Item -Force (Join-Path $Work "NOTICE") $AppDir
 # Belt and braces: the spec already drops these three Qt files (not needed, and Qt6Network.dll is network code).
 foreach ($dll in @("opengl32sw.dll", "qtuiotouchplugin.dll", "Qt6Network.dll")) {
   Get-ChildItem -Path $AppDir -Recurse -Filter $dll -ErrorAction SilentlyContinue | Remove-Item -Force

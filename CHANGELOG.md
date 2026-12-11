@@ -2,6 +2,29 @@
 
 All notable changes. Versions follow [semantic versioning](https://semver.org).
 
+## [0.3.0] - Unreleased
+
+New name and look: **TekLedger** (it was TekTribe Ledger). Your books are unchanged.
+
+- New name: the window, About, Settings, the Windows folder (`TekLedger.exe`, with `LICENSE` and `NOTICE` beside it).
+  The GitHub project keeps its name, `Napistu69/TekTribe-Ledger`, so old links keep working.
+- New look: the TekTribe glass interface (PySide6/Qt) in place of the old tkinter windows. Default theme TekTribe Ember;
+  the title shows "Tek" in gold and "Ledger" in ember red. Custom colours, font, text size and screen scale in Settings.
+- Forms (money, tabs, invoices, bills, people, categories, import) open inside the window.
+- Big text and 4K: lists turn into cards and buttons wrap when there isn't room, so nothing overlaps or is cut off, down to
+  a 900 px window and up to 28 pt text at 200% scale. A new bottom strip shows the open ledger, the last message and the
+  Saved ✓ indicator.
+- Everything from 0.2.0 stays: `.tekledger` files only, New/Open (Ctrl+N, Ctrl+O), Recent Ledgers, Back Up Now,
+  Save a Copy As, Export Everything, CSV import, PDF invoices with the optional no-card-fee note, reopening the last ledger.
+- Settings now live in `%APPDATA%\TekTribe\TekLedger`. The first time, 0.2.0 settings (and your old font, size and scale)
+  are copied over once; the old file is only read, never changed.
+- The update check is still off until you switch it on. No telemetry.
+- New app icon (gold ledger book on an ember balance beam).
+- Packaging: a one-folder Windows build with no tkinter, no Qt network parts and no software-OpenGL file; a read-only
+  GitHub workflow runs the tests offscreen.
+- Tests: the whole suite now runs without a screen, including layout tests at large text.
+- Invoice PDFs are unchanged (same green ink for now).
+
 ## 0.2.0 - 2026-12-07
 
 New name: **TekTribe Ledger** (it was TekTribe Tomes).

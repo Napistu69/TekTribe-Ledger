@@ -1,41 +1,48 @@
-<p align="center"><img src="docs/logo.png" width="128" alt="TekTribe Ledger logo: an open ledger with a gold coin and a tick"></p>
+<p align="center"><img src="docs/logo.png" width="128" alt="TekLedger logo: an open gold ledger book on an ember balance beam"></p>
 
-# TekTribe Ledger
+# TekLedger
 
-A free Windows app for **keeping the books of a small shop**: money in, money out, customers' tabs,
-invoices, bills, and simple reports. Written for shopkeepers, not accountants, so it speaks plain words.
+*Formerly **TekTribe Ledger**. Same app, same ledger files, new look and name.*
 
-Version **0.2.0**. MIT licensed. Free for anyone, for good.
+A free Windows app for **keeping the books of a small shop**: money in, money out, customers' tabs, invoices, bills
+and simple reports. Written for shopkeepers, not accountants, so it speaks plain words.
+
+Version **0.3.0**. MIT licensed. Free for anyone, for good.
 
 - **No account, no subscription, no paywall.** Every feature is in the free download, and stays there.
-- **Your ledger is one file on your PC** (a `.tekledger` file). You choose where it lives. Copy it, back it up, keep
-  several.
-- **Saved as you go.** Every entry goes into the file the moment you press Save. The bottom right corner says
-  **All changes saved ✓**, and says **Not saved yet** while a form you've typed into is still open.
-- **Nothing goes online.** No cloud, no tracking. The only network use is an update check that is **off** until you
-  switch it on (or click *Check for updates*).
-- **Your data is never locked or expired.** *Export everything* writes all of it to plain CSV files at any time,
-  and the ledger file itself is an ordinary SQLite database that many free tools can open.
-- **No card fees built in.** There is no "add a fee" feature. Invoices have a spot for a note such as
-  *"No card fees here: pay by cash or card, same price."*
+- **Your ledger is one file on your PC** (a `.tekledger` file). You choose where it lives. Copy it, back it up, keep several.
+- **Saved as you go.** Every entry goes into the file the moment you press Save. The bottom strip says
+  **All changes saved ✓**, and **Not saved yet** while a form you've typed into is still open.
+- **Nothing goes online.** No cloud, no tracking. The only network use is an update check that is **off** until you switch
+  it on (or click *Check for updates*).
+- **Your data is never locked or expired.** *Export Everything* writes all of it to plain CSV files at any time, and the
+  ledger file itself is an ordinary SQLite database many free tools can open.
+- **No card fees built in.** There is no "add a fee" feature, so there are no card fees to explain. Invoices have a spot for a note such as
+  *"No card fees here: pay by cash or card, same price."* (one click fills it in).
 
-![The Home page with this month's numbers, the biggest tabs and the latest money in and out](docs/ui-dark-home.png)
+![TekLedger's Home page: this month's numbers, the biggest tabs and the latest money in and out](docs/shots/wide.png)
 
 *(All screenshots use invented sample data.)*
 
+## What's new in 0.3.0
+
+A new look, the same books. TekLedger uses the TekTribe glass look (warm dark "Ember" by default, with other themes and
+your own colours in Settings), is crisp on 4K screens, and stays readable with big text: nothing overlaps or gets cut
+off, even at very large text sizes. Forms open inside the window instead of in separate pop-ups. The name changed from
+TekTribe Ledger to TekLedger; the GitHub project keeps its old name, **`Napistu69/TekTribe-Ledger`**, so old links still
+work. Your `.tekledger` files open just as before, and your old settings are copied over once (the old file is never
+touched). Full list: [CHANGELOG.md](CHANGELOG.md).
+
 ## Install
 
-**Windows exe:** download `TekTribeLedger.exe` from the [Releases page](https://github.com/Napistu69/TekTribe-Ledger/releases)
-once a release is published, put it anywhere, and double-click it. There is no installer. Each release has a `.sha256`
-file if you want to check the download:
-
-```
-certutil -hashfile TekTribeLedger.exe SHA256
-```
+**Windows:** download the `TekLedger` folder (a zip) from the
+[Releases page](https://github.com/Napistu69/TekTribe-Ledger/releases) once a release is published, unzip it anywhere, and
+double-click **`TekLedger.exe`** inside. There is no installer. Keep the folder together: the other files in it are the
+parts TekLedger is built on. **`LICENSE`** and **`NOTICE`** sit right beside `TekLedger.exe`.
 
 The exe is not code-signed, so Windows SmartScreen may say "unknown publisher". Choose *More info*, then *Run anyway*.
 
-**Or run it from the source** (needs Python 3.12 or newer from python.org, with "tcl/tk" ticked):
+**Or run it from the source** (needs Python 3.12 or newer from python.org):
 
 ```
 pip install -r requirements.txt
@@ -44,151 +51,104 @@ python app.py
 
 ## First steps
 
-1. **Make your ledger.** The first time, click **New Ledger** (or press **Ctrl+N**) and pick a name and a place (the
-   app suggests `Documents\TekTribe Ledger\My shop.tekledger`). That file *is* your ledger. Next time it opens by
-   itself.
-2. **Fill in your shop.** Open **Settings** and type your shop name, address, phone and email (they go on your
-   invoices), your currency symbol, and a logo if you have one.
-3. **Starting cash.** On **Money in & out**, click **Starting cash...** and type what was in the till and the bank on
-   the day you began. Then "In the till & bank" on the Home page matches real life.
+1. **Make your ledger.** Click **New Ledger** (or press **Ctrl+N**) and pick a name and a place. Files always end in
+   `.tekledger`. That file *is* your ledger. Next time it opens by itself.
+2. **Fill in your shop.** Open **Settings → Your shop** and type your shop name, address, phone and email (they go on your
+   invoices), your currency symbol, and a logo if you have one. Changes save as you type.
+3. **Starting cash.** On **Money in & out**, click **Starting cash…** and type what was in the till and the bank on the day
+   you began. Then "In the till & bank" on Home matches real life.
 
 ## Everyday use
 
-### Money in and money out
-**+ Money in** for a sale, a donation or any money that comes in. **+ Money out** for rent, stock, the power bill.
-Each one has a date, an amount, a **category**, a note, and who it was with (type a new name and they're added).
-The list can show this month, last month, this year, everything, or any dates you type. Double-click a row to change it.
-**Categories...** lets you add, rename or remove categories. One that's been used is hidden instead of deleted, so old
-records keep their names.
+- **Money in & out:** *Money in* for a sale or a donation, *Money out* for rent, stock, the power bill. Each has a date,
+  an amount, a category, a note and who it was with (type a new name and they're added). Double-click a row to change it.
+- **Tabs:** for regulars who pay later. *Add to a tab*, then *Take payment* when they pay (it goes to their oldest charges
+  first). *Save as CSV* gives you a copy to print or send.
+- **Invoices:** pick the customer, add lines, and the totals add up as you type. *Save & make PDF* makes a PDF to print or
+  email. Mark invoices paid, or record part payments.
+- **Bills:** what you owe your suppliers, and by when.
+- **People:** customers and suppliers with phone, email and notes, and what each one owes (or is owed).
+- **Reports:** money in, money out, net, and who owes what. *Save as CSV* opens in any spreadsheet.
 
-### Tabs (the corkboard)
-For regulars who pay later. On **Tabs**, pick a person (or type a new name) and click **+ Add to a tab**: what it was
-for and how much. Their tab shows every charge and payment, oldest first, with the running total, just like the
-card on the corkboard. When they pay, click **Record a payment**: it goes to their oldest charges first.
-**Save tab as CSV** gives you a copy to print or send. Every charge gets an invoice number, so you can also print it.
+![Invoices, with what each customer has paid and still owes](docs/shots/invoices.png)
 
-![A customer's tab with charges, a payment and the running total](docs/ui-dark-tabs.png)
-
-### Invoices
-**+ New invoice**: pick the customer, add lines (description, quantity, price, category), and the totals add up as you
-type. Add a tax rate if you charge one. The **payment note** prints in a box on the invoice; the button
-*Use "no card fees" note* fills in a friendly one. **Save and make PDF** saves it and makes a PDF you can print or email.
-Mark invoices **paid** or **not paid**, or record part payments. Overdue ones are shown in amber.
-
-![The invoice window](docs/ui-dark-invoice.png)
-![The PDF it makes](docs/invoice-pdf.png)
-
-### Bills
-Bills from your suppliers that you still have to pay: who from, how much, by when. Record payments, or mark them
-paid in one click. What you owe shows on the Home page and in **Who owes what**.
-
-### People
-Customers, regulars and suppliers with phone, email, address and notes, and what each one owes you (or you owe them).
-
-![The people list](docs/ui-dark-people.png)
-
-### Reports
-Pick a report and the dates, then **Save as CSV** to open it in a spreadsheet.
-
-- **Money in:** what the shop earned, by category. A sale on someone's tab counts on the day it's added.
-- **Money out:** what the shop spent, by category (bills count on their bill date).
-- **Net:** money in minus money out, plus the cash that actually went into and out of the till, and what's in the till now.
-- **Who owes what:** each person's open tab and each unpaid bill on the last day you picked, plus what was added
-  and paid inside your dates.
-
-![The Who owes what report](docs/ui-dark-report-owes.png)
+![The PDF an invoice makes](docs/invoice-pdf.png)
 
 ## The File menu
 
 | Item | Shortcut | What it does |
 |---|---|---|
-| **New Ledger…** | Ctrl+N | Makes a fresh, empty `.tekledger` file (for another shop, or a new year). |
-| **Open Ledger…** | Ctrl+O | Opens a `.tekledger` ledger file. |
-| **Recent Ledgers** | | The last few ledgers you had open, one click each. |
+| **New Ledger…** | Ctrl+N | Makes a fresh, empty `.tekledger` file (another shop, or a new year). |
+| **Open Ledger…** | Ctrl+O | Opens a `.tekledger` file. Nothing else is opened. |
+| **Recent Ledgers** | | The last few ledgers, one click each. |
 | **Save** | Ctrl+S | Nothing to do by hand: it tells you everything is saved (or that a form is still open). |
-| **Back Up Now** | | One click: a full copy goes into a `Backups` folder beside your ledger, named with the date and time, for example `Backups\My shop backup 2026-12-07 143005.tekledger`. It tells you where it went. |
+| **Back Up Now** | | One click: a full copy goes into a `Backups` folder beside your ledger, named with the date and time, and it tells you where. |
 | **Save a Copy As…** | Ctrl+Shift+S | The same full copy, but you pick the name and place (a USB stick, say). |
 | **Export Everything to CSV…** | | All your data as plain CSV files. |
 | **Import People / Money In & Out from CSV…** | | Bring data in from another program or your bank. |
-| **Settings…** | | See below. |
-
-![The File menu](docs/ui-dark-file-menu.png)
-
-## Saving: how it works
-
-There is no "unsaved work" to lose. When you press **Save** in a form (a sale, a bill, an invoice...), that entry is
-written into the ledger file straight away, all in one step: either all of it is in the file, or none of it is.
-The bottom right corner shows what's going on:
-
-- **Saving…** for the moment it's being written, then **Saved ✓**.
-- **All changes saved ✓ · last change 14:30** when everything you've confirmed is in the file.
-- **● Not saved yet** while a form you've typed into is still open. What's in that form isn't in the file until
-  you press its Save button. Close it with Cancel and nothing changes.
-
-![A half-filled form is open, so the corner says Not saved yet](docs/ui-dark-not-saved.png)
+| **Settings…** / **About** | | Settings, and the version, licences and links. |
 
 ## Your data is yours
 
-- **File > Back Up Now** makes a complete, openable copy of your ledger in one click (safe while the app is open).
-  **File > Save a Copy As…** lets you choose where. Keep copies on a USB stick or another drive.
-- **File > Export everything to CSV...** writes everything to a folder of plain CSV files: people, categories, every
-  money row, invoices and their lines, bills, tabs, and the full ledger. Any spreadsheet can open them. There is no
-  limit, no expiry, and nothing you have to pay to get your own data back.
-- **More than one shop or year?** Use **File > New Ledger** or **Open Ledger** to keep separate files. Settings
-  remembers which one opens at start, and **File > Recent Ledgers** lists the others.
-- **Moving from another program?** **File > Import people from CSV...** and **Import money in & out from CSV...** read a
-  CSV file you exported from your old bookkeeping program or your bank. You match each item (date, amount, name...) to a
-  column in your file. The app checks every row first and adds nothing unless all of them are fine.
+- **Back Up Now** and **Save a Copy As…** make a complete, openable copy of your ledger (safe while the app is open).
+  Keep copies on a USB stick or another drive.
+- **Export Everything to CSV…** writes people, categories, every money row, invoices and their lines, bills, tabs and the
+  full ledger to plain CSV files. There is no limit, no expiry, and nothing to pay to get your own data back: your data is
+  never locked.
+- **Safe to open.** Opening a ledger never changes it. TekLedger checks a file first and refuses anything that isn't a
+  TekLedger file, was made by a newer version, or looks damaged, without touching it. Every change is written in one step,
+  so a crash or power cut can't leave half a change behind.
+- Only `.tekledger` files are opened. Files from the very first test version (0.1.0) are not.
 
-**Safe to open.** Opening a ledger file never changes it. The app checks a file before using it and refuses anything
-that isn't a TekTribe Ledger file, was made by a newer version, or looks damaged, without touching it. Every change is saved
-in one step, so a crash or power cut can't leave half a change behind.
+![Settings: your shop details](docs/shots/settings.png)
 
-## Settings
+## Looks, big text and 4K
 
-**Settings** (bottom left, or *File > Settings*) has your shop details for invoices, the logo, the payment note,
-currency symbol, usual tax rate, Letter or A4 paper, which ledger file opens at start, the colour theme (five TekTribe
-themes, dark and light), the font, the text size, and the screen scale. **Screen scale: Auto** follows Windows, and on a
-4K screen left at 100% it steps up to 150% so everything stays crisp and readable. The update check is here too (off
-until you switch it on), with links to GitHub and overseer.ae. **About** shows the version, licences and where your
+**Settings → Appearance** has the themes, the font, the text size and the screen scale. **Auto** follows Windows, and on a
+4K screen it keeps everything crisp. With very large text, lists turn into easy-to-read cards and buttons wrap onto new
+lines instead of being cut off.
+
+![A narrow window: the lists and buttons rearrange to fit](docs/shots/narrow.png)
+
+![Larger text and screen scale (16 pt at 125%)](docs/shots/large-text.png)
+
+**Updates** (Settings → Updates) is **off** by default. **About** has the links to GitHub and overseer.ae, and where your
 ledger and settings live.
 
-![Settings](docs/ui-dark-settings.png)
+![About TekLedger](docs/shots/about.png)
 
-Settings are saved in `%APPDATA%\TekTribe\Ledger\config.json`. Your ledger is wherever you saved it.
+Settings are saved in `%APPDATA%\TekTribe\TekLedger`. Your ledger is wherever you saved it.
 
-## Good to know (version 0.2.0)
+## Good to know
 
 - Money is counted in whole cents, never with rounding guesswork: each line is rounded once, and tax once on the total.
 - Amounts use a dot for cents (`12.50`). Dates are typed year-month-day (`2026-12-06`) or `today`.
 - One currency per ledger file. No payroll, sales-tax filing or bank connection in this version.
-- Payments on a tab can't be more than what's owed (no credit balances yet).
-- Under the hood it is a proper double-entry ledger (every entry balances to zero), so later versions can add more
-  without changing your ledger. You never have to see debits or credits.
+- Under the hood it is a proper double-entry ledger (every entry balances to zero). You never have to see debits or credits.
+- The invoice PDF keeps its green look for now.
 
 ## For developers
 
 ```
-pip install -r requirements.txt
-python -m unittest discover -s tests -v
+pip install -r requirements.txt pytest
+python -m pytest tests -q
 ```
 
-GUI tests need a display (on Linux: `xvfb-run -a python -m unittest discover -s tests -v`) and skip themselves without
-one. The 4K test needs a 3000+ px wide screen: `xvfb-run -a -s '-screen 0 3840x2160x24' python -m unittest discover -s tests -v`.
-PDF content tests use `pdftotext` from poppler and skip without it.
+The GUI tests run without a screen (`QT_QPA_PLATFORM=offscreen`, set by `tests/conftest.py`). Layout tests check narrow
+windows and 28 pt text at 200% on every page. PDF content tests use `pdftotext` from poppler and skip without it.
 
-**Build the Windows exe:** double-click `build_windows.bat` (or run `build_windows.ps1 -RunTests`). It builds under
+**Build the Windows folder:** double-click `build_windows.bat` (or run `build_windows.ps1 -RunTests`). It builds under
 `%USERPROFILE%\TekTribeTools\build-ledger`, writes nothing back into the source folder, and refuses to run from or into
-`C:\TekTribe` or a Proton Drive folder. The finished exe runs a self-check (`TekTribeLedger.exe --diagnose out.json`).
+`C:\TekTribe` or a Proton Drive folder. The finished app runs a self-check (`TekLedger.exe --diagnose out.json`).
 
-`tools/capture_screens.py` makes the screenshots in `docs/` from invented sample data. `tools/make_icon.py` exports
+`tools/make_shots.py` renders the screenshots in `docs/shots/` from invented sample data. `tools/make_icon.py` exports
 the icon PNGs and `.ico` from `assets/icon.svg`.
 
 ## Licence
 
-MIT (see [LICENSE](LICENSE)). Third-party parts and their licences: [NOTICE](NOTICE). ReportLab (BSD) makes the PDFs,
-Pillow (MIT-CMU) reads pictures, charset-normalizer (MIT) helps ReportLab, and the DejaVu fonts (free licence) are
-embedded in the PDFs. TekTribe Ledger is written from scratch and contains no code or files from any other bookkeeping
-product.
+MIT (see [LICENSE](LICENSE)). Third-party parts and their licences: [NOTICE](NOTICE). Qt for Python (LGPL) draws the
+windows, ReportLab (BSD) makes the PDFs, Pillow (MIT-CMU) reads pictures, charset-normalizer (MIT) helps ReportLab, and
+the DejaVu fonts (free licence) are embedded in the PDFs. TekLedger is written from scratch and contains no code or
+files from any other bookkeeping product.
 
 [GitHub](https://github.com/Napistu69/TekTribe-Ledger) · [overseer.ae](https://overseer.ae)

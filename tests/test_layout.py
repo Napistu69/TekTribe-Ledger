@@ -254,6 +254,17 @@ def test_messages_fit_inside_the_window(make_window, ledger, width, height):
     assert inside(win, panel) and cut_short(panel) == [] and overlaps(panel) == []
 
 
+def test_status_strip_really_shows_its_parts(make_window, ledger):
+    """Regression: the strip's parts were once loose windows, so the strip looked empty (and nothing noticed)."""
+    win = make_window(ledger, width=1400, height=900)
+    strip = win.strip
+    for part in (strip.ledger, strip.status, strip.save):
+        assert part.parentWidget() is strip and part.isVisible() and part.width() > 0, part.accessibleName()
+        assert QRect(0, 0, strip.width(), strip.height()).contains(part.geometry()), part.accessibleName()
+    assert strip.ledger.x() < strip.status.x() < strip.save.x()
+    assert win.stack.geometry().bottom() < strip.mapTo(win.stack.parentWidget(), QPoint(0, 0)).y() + 1
+
+
 def test_status_strip_shows_the_saved_mark_whole_at_large_text(make_window, ledger, tmp_path):
     win = make_window(deep_ledger(tmp_path, ledger), width=2100, height=1400, font_size=FONT_MAX, ui_scale=SCALE_MAX)
     cat = win.books.find_or_add_category("Sales", "in")
