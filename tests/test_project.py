@@ -8,14 +8,14 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PKG = ROOT / "tektribe_ledger"
+PKG = ROOT / "tekledger"
 
-from tektribe_ledger import APP_VERSION, config, updates  # noqa: E402
-from tektribe_ledger.settings import Settings  # noqa: E402
+from tekledger import APP_VERSION, config, updates  # noqa: E402
+from tekledger.settings import Settings  # noqa: E402
 
 
 class Settings_(unittest.TestCase):
-    def test_settings_live_in_appdata_tektribe_ledger(self):
+    def test_settings_live_in_appdata_tekledger(self):
         old = dict(os.environ)
         try:
             os.environ.pop("TEKTRIBE_LEDGER_CONFIG", None)
@@ -129,7 +129,7 @@ class ReleaseFiles(unittest.TestCase):
         self.assertLess(guard, ps.index("New-Item"))
         for item in re.findall(r'"([^"]+)"', ps[ps.index("foreach ($item"):ps.index("Copy-Item")]):
             self.assertTrue((ROOT / item).exists(), item)
-        self.assertIn("tektribe_ledger.spec", ps)
+        self.assertIn("tekledger.spec", ps)
         # docs/ must travel with the Windows build copy: the README-image test runs there.
         self.assertIn('"docs"', ps[ps.index("foreach ($item"):ps.index("Copy-Item")])
 
@@ -137,7 +137,7 @@ class ReleaseFiles(unittest.TestCase):
         # our own clean tool: no other product's name in the program or its branding
         pat = re.compile("quick" + "books|int" + "uit", re.I)
         files = list(PKG.glob("*.py")) + [ROOT / "README.md", ROOT / "NOTICE", ROOT / "CHANGELOG.md",
-                                         ROOT / "assets" / "icon.svg", ROOT / "tektribe_ledger.spec"]
+                                         ROOT / "assets" / "icon.svg", ROOT / "tekledger.spec"]
         for f in files:
             with self.subTest(file=f.name):
                 self.assertIsNone(pat.search(f.read_text(encoding="utf-8")))

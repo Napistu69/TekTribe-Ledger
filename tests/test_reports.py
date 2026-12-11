@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 
 import fixtures
-from tektribe_ledger import importer, reports
-from tektribe_ledger.db import Books, BooksError
+from tekledger import importer, reports
+from tekledger.db import Books, BooksError
 
 
 def read(path):

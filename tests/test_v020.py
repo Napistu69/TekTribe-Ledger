@@ -17,14 +17,14 @@ from pathlib import Path
 from unittest import mock
 
 import fixtures
-import tektribe_ledger
-from tektribe_ledger import APP_NAME, LEDGER_EXT, URL_GITHUB, URL_OVERSEER, config, is_ledger_path
-from tektribe_ledger.db import APPLICATION_ID, Books, BooksError
-from tektribe_ledger.savestate import NO_LEDGER, PENDING, SAVED, SAVING, SaveState
-from tektribe_ledger.settings import Settings
+import tekledger
+from tekledger import APP_NAME, LEDGER_EXT, URL_GITHUB, URL_OVERSEER, config, is_ledger_path
+from tekledger.db import APPLICATION_ID, Books, BooksError
+from tekledger.savestate import NO_LEDGER, PENDING, SAVED, SAVING, SaveState
+from tekledger.settings import Settings
 
 ROOT = Path(__file__).resolve().parent.parent
-PKG = ROOT / "tektribe_ledger"
+PKG = ROOT / "tekledger"
 MADE_BY_010 = Path(__file__).resolve().parent / "data" / "made-by-0.1.0.tektomes"   # a real file from 0.1.0
 OLD_NAME = re.compile(r"(?i)tomes|\btome\b")      # not "customer"
 # The only places the old name may appear in the package: finding (never changing) 0.1's settings file.
@@ -48,12 +48,12 @@ def rows(path) -> dict:
 class Rename(unittest.TestCase):
     def test_product_name_links_and_package(self):
         self.assertEqual(APP_NAME, "TekTribe Ledger")
-        self.assertEqual(tektribe_ledger.APP_VERSION, "0.2.0")
+        self.assertEqual(tekledger.APP_VERSION, "0.2.0")
         self.assertEqual(URL_GITHUB, "https://github.com/Napistu69/TekTribe-Ledger")
         self.assertEqual(URL_OVERSEER, "https://overseer.ae")
         self.assertIsNone(importlib.util.find_spec("tektribe_tomes"))
         self.assertFalse((ROOT / "tektribe_tomes").exists())
-        self.assertIn("name='TekTribeLedger'", (ROOT / "tektribe_ledger.spec").read_text(encoding="utf-8")
+        self.assertIn("name='TekTribeLedger'", (ROOT / "tekledger.spec").read_text(encoding="utf-8")
                       .replace('"', "'").replace(" ", ""))
         self.assertIn("TekTribeLedger.exe", (ROOT / "build_windows.ps1").read_text(encoding="utf-8"))
 
@@ -96,7 +96,7 @@ class OnlyTekledger(unittest.TestCase):
             self.assertTrue(is_ledger_path(p), p)
         for p in ("shop.tektomes", "shop.TEKTOMES", "shop.tekledger.tektomes", "shop.db", "shop"):
             self.assertFalse(is_ledger_path(p), p)
-        self.assertFalse(hasattr(tektribe_ledger, "LEGACY_EXT"))
+        self.assertFalse(hasattr(tekledger, "LEGACY_EXT"))
 
     def test_new_files_carry_the_ledger_marker(self):
         b = Books.create(os.path.join(self.dir, "new.tekledger"))
@@ -147,7 +147,7 @@ class SettingsMove(unittest.TestCase):
         os.environ.update(self.env)
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def test_folder_is_tektribe_ledger(self):
+    def test_folder_is_tekledger(self):
         os.environ.pop("TEKTRIBE_LEDGER_CONFIG")
         os.environ.pop("TEKTRIBE_LEDGER_LEGACY_CONFIG")
         os.environ["APPDATA"] = os.path.join(self.dir, "Roaming")
@@ -232,7 +232,7 @@ def all_widgets(w):
 @unittest.skipUnless(HAVE_DISPLAY, "no display (use xvfb-run -a)")
 class GuiV020(unittest.TestCase):
     def setUp(self):
-        from tektribe_ledger.gui import App
+        from tekledger.gui import App
         self.env = dict(os.environ)
         self.dir = tempfile.mkdtemp(prefix="ledger-gui-")
         os.environ["TEKTRIBE_LEDGER_CONFIG"] = os.path.join(self.dir, "cfg", "config.json")
@@ -275,8 +275,8 @@ class GuiV020(unittest.TestCase):
 
     # ---- name and menu
     def test_every_window_says_ledger_never_tomes(self):
-        from tektribe_ledger.dialogs import AboutDialog, SettingsDialog
-        from tektribe_ledger.gui import PAGES
+        from tekledger.dialogs import AboutDialog, SettingsDialog
+        from tekledger.gui import PAGES
         texts = []
         for p in PAGES:
             self.app.show(p)
@@ -297,7 +297,7 @@ class GuiV020(unittest.TestCase):
         self.assertTrue(any("Ledger" in t for t in texts))
 
     def test_about_and_settings_link_to_the_ledger_repo(self):
-        from tektribe_ledger.dialogs import AboutDialog, SettingsDialog
+        from tekledger.dialogs import AboutDialog, SettingsDialog
         for cls in (AboutDialog, SettingsDialog):
             d = cls(self.app)
             pump(self.root)
@@ -323,14 +323,14 @@ class GuiV020(unittest.TestCase):
         self.assertLess(labels.index("Back Up Now"), labels.index("Export Everything to CSV\u2026"))
 
     def test_open_dialog_offers_only_tekledger(self):
-        from tektribe_ledger import gui
+        from tekledger import gui
         patterns = " ".join(p for _, p in gui.OPEN_TYPES + gui.SAVE_TYPES)
         self.assertIn("*.tekledger", patterns)
         self.assertNotIn("tektomes", patterns)
 
     def test_ctrl_n_makes_a_new_tekledger(self):
         target = os.path.join(self.dir, "Second shop")
-        with mock.patch("tektribe_ledger.gui.filedialog.asksaveasfilename", return_value=target) as ask:
+        with mock.patch("tekledger.gui.filedialog.asksaveasfilename", return_value=target) as ask:
             self.root.focus_force()
             self.root.event_generate("<Control-n>")
             pump(self.root)
@@ -344,7 +344,7 @@ class GuiV020(unittest.TestCase):
 
     def test_new_refuses_an_existing_file(self):
         told = []
-        with mock.patch("tektribe_ledger.gui.filedialog.asksaveasfilename", return_value=self.path), \
+        with mock.patch("tekledger.gui.filedialog.asksaveasfilename", return_value=self.path), \
                 mock.patch.object(self.app, "tell", side_effect=lambda *a, **k: told.append(a)):
             self.app.new_books_dialog()
         self.assertEqual(os.path.abspath(self.app.books.path), os.path.abspath(self.path))
@@ -355,7 +355,7 @@ class GuiV020(unittest.TestCase):
         other_path = other.path
         other.close()
         before = sha(other_path)
-        with mock.patch("tektribe_ledger.gui.filedialog.askopenfilename", return_value=other_path) as ask:
+        with mock.patch("tekledger.gui.filedialog.askopenfilename", return_value=other_path) as ask:
             self.root.focus_force()
             self.root.event_generate("<Control-o>")
             pump(self.root)
@@ -374,7 +374,7 @@ class GuiV020(unittest.TestCase):
         self.assertFalse(self.app.open_books(p))
         self.assertEqual(os.path.abspath(self.app.books.path), os.path.abspath(self.path))   # still the same one
         self.assertEqual(sha(p), before)
-        from tektribe_ledger import gui
+        from tekledger import gui
         with mock.patch.object(gui, "App") as app_cls, mock.patch.object(gui.tk, "Tk"), \
                 mock.patch.object(gui.Settings, "load", return_value=Settings()):
             try:
@@ -411,7 +411,7 @@ class GuiV020(unittest.TestCase):
         self.assertEqual(rows(self.path), before)
 
     def test_unsaved_form_shows_not_saved_until_saved(self):
-        from tektribe_ledger.dialogs import MoneyDialog
+        from tekledger.dialogs import MoneyDialog
         d = MoneyDialog(self.app, "in")
         pump(self.root)
         self.assertTrue(self.indicator().startswith("All changes saved"))   # opened, nothing typed yet
@@ -431,7 +431,7 @@ class GuiV020(unittest.TestCase):
     def test_saving_through_a_form_reads_saving_then_saved(self):
         """Found on the PC: the moment a form's entry landed, the corner said "Not saved yet" (the form only
         stopped counting as unsaved when its window closed, after the write)."""
-        from tektribe_ledger.dialogs import InvoiceDialog, MoneyDialog
+        from tekledger.dialogs import InvoiceDialog, MoneyDialog
         seen = []
         original = self.app._on_write
 
@@ -456,7 +456,7 @@ class GuiV020(unittest.TestCase):
         self.assertTrue(all(text in ("Saving\u2026", "Saved \u2713") for _, text in seen), seen)
 
     def test_a_form_whose_save_fails_stays_not_saved(self):
-        from tektribe_ledger.dialogs import MoneyDialog
+        from tekledger.dialogs import MoneyDialog
         d = MoneyDialog(self.app, "in")
         d.v_amount.set("abc")
         d.ok()                                                            # refused: the form stays open
@@ -468,7 +468,7 @@ class GuiV020(unittest.TestCase):
         self.assertTrue(self.indicator().startswith("All changes saved"))
 
     def test_invoice_lines_and_notes_count_as_changes(self):
-        from tektribe_ledger.dialogs import InvoiceDialog
+        from tekledger.dialogs import InvoiceDialog
         d = InvoiceDialog(self.app)
         pump(self.root)
         self.assertEqual(self.app.save_state.state, SAVED)
@@ -487,7 +487,7 @@ class GuiV020(unittest.TestCase):
         self.assertEqual(self.app.save_state.state, SAVED)
 
     def test_settings_and_about_never_mark_the_ledger_unsaved(self):
-        from tektribe_ledger.dialogs import AboutDialog, SettingsDialog
+        from tekledger.dialogs import AboutDialog, SettingsDialog
         d = SettingsDialog(self.app)
         d.v["shop_name"].set("Another name")
         self.assertEqual(self.app.save_state.state, SAVED)
@@ -496,7 +496,7 @@ class GuiV020(unittest.TestCase):
         self.assertEqual(self.app.save_state.state, SAVED)
 
     def test_import_waiting_is_not_saved(self):
-        from tektribe_ledger.dialogs import ImportDialog
+        from tekledger.dialogs import ImportDialog
         csv = os.path.join(self.dir, "people.csv")
         Path(csv).write_text("Name,Phone\nNew Person,555-0100\n", encoding="utf-8")
         d = ImportDialog(self.app, "contacts", csv)
@@ -505,7 +505,7 @@ class GuiV020(unittest.TestCase):
         self.assertEqual(self.app.save_state.state, SAVED)
 
     def test_ctrl_s_tells_the_truth(self):
-        from tektribe_ledger.dialogs import MoneyDialog
+        from tekledger.dialogs import MoneyDialog
         self.app.save_shortcut()
         self.assertIn("Everything is saved", self.app.statusbar.cget("text"))
         d = MoneyDialog(self.app, "in")
@@ -515,7 +515,7 @@ class GuiV020(unittest.TestCase):
         d.cancel()
 
     def test_closing_with_an_unsaved_form_asks_first(self):
-        from tektribe_ledger.dialogs import MoneyDialog
+        from tekledger.dialogs import MoneyDialog
         d = MoneyDialog(self.app, "in")
         d.v_note.set("half")
         with mock.patch.object(self.app, "confirm", return_value=False) as ask:
@@ -525,7 +525,7 @@ class GuiV020(unittest.TestCase):
         d.cancel()
 
     def test_indicator_is_readable_in_every_theme(self):
-        from tektribe_ledger import theme as T
+        from tekledger import theme as T
         for name in T.PRESETS:
             T.apply(name)
             for fg in (T.TEAL, T.AMBER, T.TEXT_MUTED):
@@ -560,7 +560,7 @@ class GuiV020(unittest.TestCase):
         """Found on the PC: the status line kept only the message's first line, "...is saved at:", with no path."""
         dest = self.app.backup_now()
         self.assertIn(dest, self.app.statusbar.cget("text"))
-        with mock.patch("tektribe_ledger.gui.filedialog.asksaveasfilename",
+        with mock.patch("tekledger.gui.filedialog.asksaveasfilename",
                         return_value=os.path.join(self.dir, "stick copy")):
             self.app.backup_dialog()
         self.assertIn(os.path.join(self.dir, "stick copy.tekledger"), self.app.statusbar.cget("text"))
@@ -576,13 +576,13 @@ class GuiV020(unittest.TestCase):
         Books.open(os.path.join(self.dir, "Backups", made[0])).close()
 
     def test_failed_backup_leaves_no_half_file(self):
-        with mock.patch("tektribe_ledger.db._check_file", side_effect=BooksError("damaged copy")):
+        with mock.patch("tekledger.db._check_file", side_effect=BooksError("damaged copy")):
             self.assertIsNone(self.app.backup_now())
         folder = os.path.join(self.dir, "Backups")
         self.assertEqual(os.listdir(folder) if os.path.isdir(folder) else [], [])
 
     def test_save_a_copy_as_is_always_a_tekledger(self):
-        with mock.patch("tektribe_ledger.gui.filedialog.asksaveasfilename",
+        with mock.patch("tekledger.gui.filedialog.asksaveasfilename",
                         return_value=os.path.join(self.dir, "usb copy")):
             self.app.backup_dialog()
         Books.open(os.path.join(self.dir, "usb copy.tekledger")).close()

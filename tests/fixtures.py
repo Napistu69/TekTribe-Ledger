@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from decimal import Decimal
 
-from tektribe_ledger.db import Bill, Books, Contact, Invoice, Line
+from tekledger.db import Bill, Books, Contact, Invoice, Line
 
 
 def sample_books(path: str, month: str = "2026-12") -> Books:

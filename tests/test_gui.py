@@ -24,12 +24,12 @@ HAVE_DISPLAY = _display_ok()
 
 if HAVE_DISPLAY:
     import fixtures
-    from tektribe_ledger import config, dates, dialogs, scaling
-    from tektribe_ledger import theme as T
-    from tektribe_ledger.db import Books
-    from tektribe_ledger.gui import PAGES, App
-    from tektribe_ledger.settings import Settings
-    from tektribe_ledger.ui import row_height
+    from tekledger import config, dates, dialogs, scaling
+    from tekledger import theme as T
+    from tekledger.db import Books
+    from tekledger.gui import PAGES, App
+    from tekledger.settings import Settings
+    from tekledger.ui import row_height
 
 
 def pump(root, n=3):

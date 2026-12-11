@@ -1,8 +1,8 @@
 import unittest
 from decimal import Decimal
 
-from tektribe_ledger import dates, money
-from tektribe_ledger.money import MoneyError
+from tekledger import dates, money
+from tekledger.money import MoneyError
 
 
 class ParseMoney(unittest.TestCase):

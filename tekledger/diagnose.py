@@ -1,4 +1,4 @@
-"""`TekTribeLedger.exe --diagnose out.json`: a self-check for the build (no window, no network).
+"""`TekLedger.exe --diagnose out.json`: a self-check for the build (no window, no network).
 Creates a throwaway ledger in a temp folder, records a sale, a tab, an invoice, makes a PDF and checks the ledger."""
 from __future__ import annotations
 
@@ -13,17 +13,16 @@ from decimal import Decimal
 
 
 def run(out_path: str | None) -> int:
-    from . import APP_NAME, APP_VERSION, reports, scaling
+    from . import APP_NAME, APP_VERSION, reports
     result = {"app": APP_NAME, "version": APP_VERSION, "python": sys.version.split()[0],
-              "platform": platform.platform(), "frozen": bool(getattr(sys, "frozen", False)),
-              "dpi_awareness": scaling.make_dpi_aware()}
+              "platform": platform.platform(), "frozen": bool(getattr(sys, "frozen", False))}
     tmp = tempfile.mkdtemp(prefix="tekledger-diag-")
     try:
+        import PySide6
         import reportlab
-        import tkinter
         from .db import Books, Contact, Invoice, Line
         from .pdf import Shop, invoice_pdf
-        result["tk"] = tkinter.TkVersion
+        result["pyside6"] = PySide6.__version__
         result["reportlab"] = reportlab.Version
         b = Books.create(os.path.join(tmp, "diag.tekledger"))
         sales = b.find_or_add_category("Sales", "in")

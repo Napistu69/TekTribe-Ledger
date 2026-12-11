@@ -8,7 +8,7 @@ from pathlib import Path
 from decimal import Decimal
 
 import fixtures
-from tektribe_ledger.db import (APPLICATION_ID, Bill, Books, BooksError, Contact, Invoice, Line)
+from tekledger.db import (APPLICATION_ID, Bill, Books, BooksError, Contact, Invoice, Line)
 
 
 def sha(path):
@@ -49,7 +49,7 @@ class FileSafety(Base):
         fixtures.tmp_books(self.dir, "full.tekledger").close()
         p = os.path.join(self.dir, "full.tekledger")
         before = sha(p)
-        from tektribe_ledger import reports
+        from tekledger import reports
         for _ in range(3):
             with Books.open(p) as b:
                 b.money_rows(), b.invoices(), b.bills(), b.tabs(include_settled=True), b.contacts()

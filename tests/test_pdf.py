@@ -7,8 +7,8 @@ from pathlib import Path
 from decimal import Decimal
 
 import fixtures
-from tektribe_ledger.db import Contact, Invoice, Line
-from tektribe_ledger.pdf import Shop, invoice_pdf
+from tekledger.db import Contact, Invoice, Line
+from tekledger.pdf import Shop, invoice_pdf
 
 def _is_poppler(tool: str) -> bool:
     """True only for Poppler's tool. A different pdftotext on PATH (common on

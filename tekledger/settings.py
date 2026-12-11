@@ -1,16 +1,19 @@
-"""User settings (shop details for invoices, money format, look, default ledger file)."""
+"""User settings: shop details for invoices, money format, ledger files, updates.
+
+The look (theme, font, text size, screen scale, custom colours) lives in appearance.json and is handled by the
+glass kit. TekTribe Ledger 0.2 kept font, text size and scale here; legacy_look() hands those over once (see
+gui/app.py). Its old colour themes are not carried over: TekLedger starts on TekTribe Ember."""
 from __future__ import annotations
 
 import os
 from dataclasses import asdict, dataclass, field, fields
 
-from . import config, is_ledger_path, theme
+from . import config, is_ledger_path
 from .pdf import PAPER, Shop
-from .scaling import UI_SCALE_CHOICES, UI_SCALE_MAX
 
-FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT = 8, 24, 10
 RECENT_MAX = 8
 SUGGESTED_PAYMENT_NOTE = "No card fees here: pay by cash or card, same price."
+LOOK_KEYS = ("font_family", "font_size", "ui_scale")      # what an old TekTribe Ledger config may hand over
 
 
 @dataclass
@@ -28,16 +31,12 @@ class Settings:
     paper: str = "Letter"
     default_tax: str = "0"
     # ledger files
-    default_ledger: str = ""
+    default_ledger: str = ""          # opened at start (the first ledger you open becomes it)
+    open_default_on_start: bool = True
     recent_ledgers: list = field(default_factory=list)
-    # look
-    theme: str = theme.DEFAULT_THEME
-    font_family: str = ""             # "" = automatic (Segoe UI on Windows)
-    font_size: int = FONT_SIZE_DEFAULT
-    ui_scale: int = 0                 # 0 = Auto (follow Windows), else 100..200 percent
     # updates: off unless you switch it on
     check_updates_on_start: bool = False
-    geometry: str = ""
+    window_zoomed: bool = False
 
     def shop(self) -> Shop:
         return Shop(self.shop_name, self.shop_address, self.shop_phone, self.shop_email, self.shop_extra,
@@ -46,8 +45,12 @@ class Settings:
     def to_dict(self) -> dict:
         return asdict(self)
 
+    def copy(self) -> "Settings":
+        return Settings.from_dict(self.to_dict())
+
     @classmethod
     def from_dict(cls, raw: dict | None) -> "Settings":
+        """Tolerant: a wrong type falls back to the default for that one setting. Old look keys are ignored."""
         raw = config.migrate_legacy(raw) if isinstance(raw, dict) else {}   # 0.1.x key names still work
         s = cls()
         for f in fields(cls):
@@ -56,19 +59,12 @@ class Settings:
             v, default = raw[f.name], getattr(s, f.name)
             if isinstance(default, bool):
                 ok = isinstance(v, bool)
-            elif isinstance(default, int):
-                ok = isinstance(v, int) and not isinstance(v, bool)
             elif isinstance(default, list):
                 ok = isinstance(v, list)
             else:
                 ok = isinstance(v, str)
             if ok:
                 setattr(s, f.name, v)
-        s.font_size = min(FONT_SIZE_MAX, max(FONT_SIZE_MIN, s.font_size))
-        if s.ui_scale and s.ui_scale not in UI_SCALE_CHOICES:
-            s.ui_scale = min(UI_SCALE_MAX, max(100, s.ui_scale)) // 25 * 25
-        if s.theme not in theme.PRESETS:
-            s.theme = theme.DEFAULT_THEME
         if s.paper not in PAPER:
             s.paper = "Letter"
         s.currency = s.currency[:4]
@@ -90,17 +86,9 @@ class Settings:
         self.recent_ledgers = [path] + [p for p in self.recent_ledgers if os.path.abspath(p) != path]
         self.recent_ledgers = self.recent_ledgers[:RECENT_MAX]
 
-    @staticmethod
-    def scale_label(percent: int) -> str:
-        return "Auto (follow Windows)" if not percent else f"{percent}%"
 
-    @staticmethod
-    def scale_choices() -> list[str]:
-        return [Settings.scale_label(0)] + [Settings.scale_label(p) for p in UI_SCALE_CHOICES]
-
-    @staticmethod
-    def parse_scale(label: str) -> int:
-        try:
-            return int(label.rstrip("%"))
-        except ValueError:
-            return 0
+def legacy_look() -> dict:
+    """Font, text size and screen scale from an old TekTribe Ledger config, for appearance.json. {} if none.
+    Reads TekLedger's own config.json too, because the first load seeds it with the old file's contents."""
+    raw = config.legacy() or config.load()
+    return {k: raw[k] for k in LOOK_KEYS if k in raw}
