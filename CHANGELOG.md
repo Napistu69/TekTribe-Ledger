@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semantic versioning](https://semver.org).
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-12-11
 
 New name and look: **TekLedger** (it was TekTribe Ledger). Your books are unchanged.
 

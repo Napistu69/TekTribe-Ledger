@@ -93,7 +93,7 @@ def test_readme_and_notice_use_the_new_name():
 def test_changelog_keeps_the_dated_020_entry_and_has_030():
     log = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## 0.2.0 - 2026-12-07" in log
-    assert "## [0.3.0] - Unreleased" in log
+    assert "## [0.3.0] - 2026-12-11" in log
     assert log.index("[0.3.0]") < log.index("0.2.0")
 
 

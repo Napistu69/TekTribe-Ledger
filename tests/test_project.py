@@ -95,7 +95,7 @@ def test_licence_notice_readme_changelog():
     for promise in ("Export Everything", "never locked", "no card fees", "off", ".tekledger", "TekTribe Ledger",
                     "Napistu69/TekTribe-Ledger", "LICENSE", "NOTICE", "TekLedger.exe"):
         assert promise in readme, promise
-    assert f"## [{APP_VERSION}] - Unreleased" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert f"## [{APP_VERSION}] - 2026-12-11" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
 def test_every_picture_the_readme_shows_exists_and_no_old_ones_linger():
