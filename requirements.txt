@@ -1,7 +1,8 @@
-# Runtime (tkinter ships with the python.org Windows installer)
-# Invoice PDFs. BSD licence. Pulls in Pillow and charset-normalizer.
+# Runtime. Qt for Python (LGPL, used as an unmodified library) draws the windows. SQLite comes with Python.
+PySide6-Essentials==6.12.1
+# Invoice PDFs. BSD licence. Needs Pillow and charset-normalizer.
 reportlab==5.1.3
-# Pictures (logo, icon). MIT-CMU licence.
+# Reads your logo for invoices; ReportLab requires it too (pillow>=13 in its own requirements). MIT-CMU licence.
 Pillow==13.0.0
 # Text-encoding helper that ReportLab needs. MIT licence.
 charset-normalizer==3.5.3

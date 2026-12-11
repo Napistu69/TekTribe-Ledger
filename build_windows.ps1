@@ -1,5 +1,5 @@
 <#
-  Build TekTribeLedger.exe natively on Windows with PyInstaller.
+  Build TekLedger.exe natively on Windows with PyInstaller.
 
   Usage (from the folder holding this script):
     powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
@@ -8,8 +8,8 @@
   Safety:
     * Copies the source into -BuildRoot\src and builds there. Nothing is written back to the source folder.
     * Refuses to run if the source or build root is inside C:\TekTribe or a Proton Drive folder.
-    * Needs internet only for "pip install" (ReportLab, Pillow, PyInstaller). The finished .exe makes no network calls
-      except the update check, and only if you click it or switch it on.
+    * Needs internet only for "pip install" (PySide6, ReportLab, Pillow, PyInstaller, pytest). The finished .exe makes no network calls
+      except the update check you trigger yourself.
 #>
 param(
   [string]$BuildRoot = (Join-Path $env:USERPROFILE "TekTribeTools\build-ledger"),
@@ -28,7 +28,7 @@ function Assert-NotProtected([string]$Path, [string]$What) {
 Assert-NotProtected $Src "Source folder"
 Assert-NotProtected $BuildRoot "Build root"
 
-Write-Host "== TekTribe Ledger build ==" -ForegroundColor Yellow
+Write-Host "== TekLedger build ==" -ForegroundColor Yellow
 Write-Host "Source:     $Src"
 Write-Host "Build root: $BuildRoot"
 
@@ -38,7 +38,7 @@ $Dist = Join-Path $BuildRoot "dist"
 New-Item -ItemType Directory -Force -Path $BuildRoot | Out-Null
 if (Test-Path $Work) { Remove-Item -Recurse -Force $Work }   # only our own copy under BuildRoot
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
-foreach ($item in @("app.py", "tektribe_ledger", "assets", "docs", "tests", "tools", "tektribe_ledger.spec",
+foreach ($item in @("app.py", "tekledger", "assets", "docs", "tests", "tools", "tekledger.spec",
                     "requirements.txt", "requirements-build.txt",
                     "LICENSE", "NOTICE", "CHANGELOG.md", "README.md", "build_windows.ps1", ".github")) {
   Copy-Item -Recurse -Force (Join-Path $Src $item) $Work
@@ -46,30 +46,37 @@ foreach ($item in @("app.py", "tektribe_ledger", "assets", "docs", "tests", "too
 
 if (-not (Test-Path (Join-Path $Venv "Scripts\python.exe"))) {
   if ($Python -eq "py") { & py -3 -m venv $Venv } else { & $Python -m venv $Venv }
-  if ($LASTEXITCODE -ne 0) { throw "Could not create a venv. Install Python 3.12+ from python.org (tick 'tcl/tk')." }
+  if ($LASTEXITCODE -ne 0) { throw "Could not create a venv. Install Python 3.12+ from python.org." }
 }
 $Py = Join-Path $Venv "Scripts\python.exe"
-& $Py -c "import tkinter" ; if ($LASTEXITCODE -ne 0) { throw "This Python has no tkinter. Reinstall from python.org with tcl/tk enabled." }
 & $Py -m pip install --upgrade pip | Out-Null
 & $Py -m pip install -r (Join-Path $Work "requirements-build.txt")
 if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
 
 if ($RunTests) {
   Push-Location $Work
-  & $Py -m unittest discover -s tests -v
+  & $Py -m pytest tests -q
   $code = $LASTEXITCODE
   Pop-Location
   if ($code -ne 0) { throw "Tests failed" }
 }
 
 Push-Location $Work
-& $Py -m PyInstaller --noconfirm --clean --distpath $Dist --workpath (Join-Path $BuildRoot "work") tektribe_ledger.spec
+& $Py -m PyInstaller --noconfirm --clean --distpath $Dist --workpath (Join-Path $BuildRoot "work") tekledger.spec
 $code = $LASTEXITCODE
 Pop-Location
 if ($code -ne 0) { throw "PyInstaller failed" }
 
-$Exe = Join-Path $Dist "TekTribeLedger.exe"
-$Diag = Join-Path $Dist "diagnose.json"
+$AppDir = Join-Path $Dist "TekLedger"
+# LICENSE and NOTICE go right next to TekLedger.exe (the README promises it), not only inside _internal
+foreach ($f in @("LICENSE", "NOTICE")) { Copy-Item -Force (Join-Path $Work $f) $AppDir }
+# Belt and braces: the spec already drops these three Qt files (not needed, and Qt6Network.dll is network code).
+foreach ($dll in @("opengl32sw.dll", "qtuiotouchplugin.dll", "Qt6Network.dll")) {
+  Get-ChildItem -Path $AppDir -Recurse -Filter $dll -ErrorAction SilentlyContinue | Remove-Item -Force
+}
+
+$Exe = Join-Path $Dist "TekLedger\TekLedger.exe"
+$Diag = Join-Path $Dist "TekLedger\diagnose.json"
 Start-Process -FilePath $Exe -ArgumentList @("--diagnose", "`"$Diag`"") -Wait   # windowed exe: wait for it
 $hash = (Get-FileHash -Algorithm SHA256 $Exe).Hash
 $size = "{0:N1} MB" -f ((Get-Item $Exe).Length / 1MB)

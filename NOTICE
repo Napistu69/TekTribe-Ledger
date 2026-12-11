@@ -1,11 +1,24 @@
-TekTribe Ledger is MIT licensed (see LICENSE). It is built on these open-source parts, which are bundled
-into the Windows .exe. Their licences are all permissive and are reproduced or named below.
+TekLedger (formerly TekTribe Ledger) is MIT licensed (see LICENSE). It is built on these open-source parts, which
+are bundled into the Windows build (the TekLedger folder with TekLedger.exe). Their licences are named or reproduced
+below.
 
-None of them sends data anywhere. The program contacts the network only for the update check, and only
-when you click "Check for updates" or switch the startup check on in Settings (it is off by default).
+None of them sends data anywhere. TekLedger contacts the network only for the update check, and only when you click
+"Check for updates" or switch the start-up check on in Settings (it is off by default). Then it asks GitHub one
+question and sends nothing about you or your ledger.
 
-TekTribe Ledger is an independent program written from scratch. It contains no code, files or data from any
-other bookkeeping product.
+TekLedger is an independent program written from scratch. It contains no code, files or data from any other
+bookkeeping product.
+
+--------------------------------------------------------------------------------
+PySide6 6.12.1 / Qt 6  (GNU LGPL v3)  https://www.qt.io/qt-for-python  https://code.qt.io/cgit/pyside/pyside-setup.git
+Draws every window, button and list. Copyright (C) The Qt Company Ltd. and other contributors.
+--------------------------------------------------------------------------------
+TekLedger uses Qt for Python as an unmodified library, loaded from its own separate files (the Windows build is a
+folder, not one sealed .exe), so you may replace those Qt and PySide6 files with your own build of the same version.
+The LGPL v3 text: https://www.gnu.org/licenses/lgpl-3.0.html (and the GPL v3 it builds on:
+https://www.gnu.org/licenses/gpl-3.0.html). Qt and PySide6 source code: https://download.qt.io/official_releases/
+and https://code.qt.io. Some Qt parts carry other permissive licences; see the Qt licence list at
+https://doc.qt.io/qt-6/licenses-used-in-qt.html.
 
 --------------------------------------------------------------------------------
 ReportLab 5.1.3  (BSD licence)  https://www.reportlab.com/opensource/
@@ -69,7 +82,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 Pillow 13.0.0  (MIT-CMU "HPND" licence)  https://python-pillow.org
-Reads your logo picture and draws the app icon. The full licence, including the libraries Pillow bundles,
+Reads your logo picture for invoices (ReportLab needs it too). The full licence, including the libraries Pillow bundles,
 is in Pillow's LICENSE file: https://github.com/python-pillow/Pillow/blob/main/LICENSE
 --------------------------------------------------------------------------------
 The Python Imaging Library (PIL) is
@@ -181,6 +194,14 @@ License: GPL-2+
  /usr/share/common-licenses/GPL-2'.
 
 --------------------------------------------------------------------------------
-Python and Tcl/Tk  (PSF licence and Tcl/Tk licence)  https://www.python.org  https://www.tcl.tk
-The programming language and the window toolkit the program runs on.
+SQLite  (public domain)  https://www.sqlite.org
+Keeps your .tekledger file. Comes inside Python's own sqlite3 module.
 --------------------------------------------------------------------------------
+The SQLite authors have dedicated the code to the public domain: https://www.sqlite.org/copyright.html
+
+--------------------------------------------------------------------------------
+Python  (PSF licence)  https://www.python.org
+The language TekLedger is written in; the Windows build carries the Python runtime.
+--------------------------------------------------------------------------------
+Copyright (c) 2001 Python Software Foundation. All rights reserved. Licence text:
+https://docs.python.org/3/license.html
