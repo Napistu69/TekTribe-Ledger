@@ -1,55 +1,39 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- TekTribe Ledger logo: an open ledger with ruled lines and a gold coin (the till / the tab).
-     Hand-written vector, TekTribe emerald and gold palette (same family as Oracle Viewer and Text Viewer).
-     tools/make_icon.py exports assets/icon.png, assets/png/*.png and assets/icon.ico from this file. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>TekLedger: an open ledger book on a balance beam, gold and ember on a dark warm tile</title>
   <defs>
-    <radialGradient id="bg" cx="40%" cy="35%" r="85%">
-      <stop offset="0" stop-color="#10281E"/>
-      <stop offset="1" stop-color="#05120D"/>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A1B14"/>
+      <stop offset="1" stop-color="#150D09"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E8B85A"/>
+      <stop offset="1" stop-color="#D9A441"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.38" r="0.6">
+      <stop offset="0" stop-color="#E5573B" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#E5573B" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="cover" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1FB88A"/>
-      <stop offset="1" stop-color="#0B6B4F"/>
-    </linearGradient>
-    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#F2FBF7"/>
-      <stop offset="1" stop-color="#CBE8DC"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#F0C766"/>
-      <stop offset="0.5" stop-color="#D9A441"/>
-      <stop offset="1" stop-color="#9C6B22"/>
-    </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="110" fill="url(#bg)"/>
-  <!-- the cover behind the pages -->
-  <path d="M 52 132 Q 150 104 256 136 Q 362 104 460 132 V 410 Q 362 384 256 414 Q 150 384 52 410 Z"
-        fill="url(#cover)" stroke="#06261C" stroke-width="8" stroke-linejoin="round"/>
-  <!-- two pages -->
-  <path d="M 72 120 Q 160 96 248 124 V 392 Q 160 366 72 390 Z" fill="url(#paper)" stroke="#06261C" stroke-width="7"
-        stroke-linejoin="round"/>
-  <path d="M 264 124 Q 352 96 440 120 V 390 Q 352 366 264 392 Z" fill="url(#paper)" stroke="#06261C" stroke-width="7"
-        stroke-linejoin="round"/>
-  <!-- ruled ledger lines with a money column on each page -->
-  <g stroke="#7FA392" stroke-width="6" stroke-linecap="round">
-    <line x1="96" y1="168" x2="168" y2="164"/><line x1="96" y1="212" x2="168" y2="208"/>
-    <line x1="96" y1="256" x2="168" y2="252"/><line x1="96" y1="300" x2="168" y2="296"/>
-    <line x1="288" y1="164" x2="360" y2="168"/><line x1="288" y1="208" x2="360" y2="212"/>
-    <line x1="288" y1="252" x2="340" y2="256"/>
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#tile)"/>
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#glow)"/>
+  <rect x="17.500" y="17.500" width="477" height="477" rx="102.500" fill="none" stroke="#D9A441" stroke-opacity="0.35" stroke-width="3"/>
+  <!-- open book: two gold pages, a spine, ember ruled lines -->
+  <path d="M256 150 C 216 124 160 122 104 140 L104 336 C 160 318 216 320 256 346 Z" fill="url(#gold)"/>
+  <path d="M256 150 C 296 124 352 122 408 140 L408 336 C 352 318 296 320 256 346 Z" fill="url(#gold)" fill-opacity="0.9"/>
+  <path d="M256 150 L256 346" stroke="#150D09" stroke-width="8" stroke-linecap="round"/>
+  <g stroke="#E5573B" stroke-width="12" stroke-linecap="round" fill="none">
+    <path d="M138 186 C 168 178 200 180 226 192"/>
+    <path d="M138 226 C 168 218 200 220 226 232"/>
+    <path d="M138 266 C 168 258 200 260 226 272"/>
+    <path d="M286 192 C 312 180 344 178 374 186"/>
+    <path d="M286 232 C 312 220 344 218 374 226"/>
   </g>
-  <g stroke="#0B7A5B" stroke-width="10" stroke-linecap="round">
-    <line x1="184" y1="164" x2="226" y2="164"/><line x1="184" y1="208" x2="226" y2="210"/>
-    <line x1="184" y1="252" x2="226" y2="254"/><line x1="376" y1="168" x2="418" y2="166"/>
-    <line x1="376" y1="212" x2="418" y2="210"/>
-  </g>
-  <line x1="178" y1="146" x2="178" y2="350" stroke="#9DBDAF" stroke-width="3"/>
-  <line x1="370" y1="148" x2="370" y2="300" stroke="#9DBDAF" stroke-width="3"/>
-  <!-- the gold coin -->
-  <circle cx="372" cy="364" r="86" fill="#0A1D15"/>
-  <circle cx="372" cy="364" r="76" fill="url(#gold)" stroke="#06261C" stroke-width="8"/>
-  <circle cx="372" cy="364" r="54" fill="none" stroke="#9C6B22" stroke-width="5"/>
-  <!-- a check mark: paid -->
-  <polyline points="342,366 364,388 404,340" fill="none" stroke="#0A1D15" stroke-width="17"
-            stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- the sum: an ember coin on the last line -->
+  <circle cx="330" cy="274" r="26" fill="#E5573B"/>
+  <path d="M330 262 L330 286 M321 270 C 321 262 339 262 339 270 C 339 278 321 278 321 286 C 321 294 339 294 339 286" stroke="#2A1B14" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <!-- balance beam under the book -->
+  <path d="M112 392 L400 392" stroke="#D9A441" stroke-width="14" stroke-linecap="round"/>
+  <path d="M256 392 L256 420 M222 424 L290 424" stroke="#D9A441" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="112" cy="392" r="9" fill="#E5573B"/>
+  <circle cx="400" cy="392" r="9" fill="#E5573B"/>
 </svg>
